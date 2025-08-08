@@ -1,0 +1,279 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import type { Message } from '@/types'
+import { CheckIcon } from '@heroicons/react/24/outline'
+import { ImageViewer } from './ImageViewer'
+import { VoiceMessage } from './VoiceMessage'
+
+interface MessageBubbleProps {
+  message: Message
+  isOwn: boolean
+  showAvatar: boolean
+  showTimestamp: boolean
+  onImageViewerChange?: (isOpen: boolean) => void
+  isLoading?: boolean
+  onAnimationComplete?: () => void
+  // Nouvelle propriété pour indiquer si ce message devrait déclencher un chargement
+  isLoadTrigger?: boolean
+  // Nouvelle propriété pour notifier quand ce message devient visible/invisible
+  onVisibilityChange?: (isVisible: boolean) => void
+}
+
+export function MessageBubble({
+  message,
+  isOwn,
+  showAvatar,
+  showTimestamp,
+  onImageViewerChange,
+  isLoading = false,
+  onAnimationComplete,
+  isLoadTrigger = false,
+  onVisibilityChange
+}: MessageBubbleProps) {
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false)
+  const messageRef = useRef<HTMLDivElement>(null)
+  const [isVisible, setIsVisible] = useState(false)
+  const observerRef = useRef<IntersectionObserver | null>(null)
+
+  useEffect(() => {
+    // Marquer le message comme visible après un court délai pour animer son apparition
+    const timer = setTimeout(() => {
+      setIsVisible(true)
+    }, 50)
+
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    // Configurer l'Intersection Observer seulement si ce message est un déclencheur de chargement
+    if (isLoadTrigger && messageRef.current && onVisibilityChange) {
+      observerRef.current = new IntersectionObserver(
+        (entries) => {
+          // Notifier quand le message entre ou sort de la vue
+          const isIntersecting = entries[0].isIntersecting;
+          onVisibilityChange(isIntersecting);
+        },
+        {
+          // Déclencher quand le message est à mi-chemin dans la vue
+          threshold: 0.7,
+          // Possibilité d'ajouter une marge pour déclencher plus tôt
+          rootMargin: '400px 0px'
+        }
+      );
+
+      // Observer ce message spécifique
+      observerRef.current.observe(messageRef.current);
+    }
+
+    return () => {
+      // Nettoyer l'observer quand le composant est démonté
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+      }
+    };
+  }, [isLoadTrigger, onVisibilityChange]);
+
+  const toggleImageViewer = (isOpen: boolean) => {
+    setIsImageViewerOpen(isOpen)
+    if (onImageViewerChange) {
+      onImageViewerChange(isOpen)
+    }
+  }
+
+  const formatTime = (date: Date) => {
+    return new Date(date).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  const getStatusIcon = () => {
+    switch (message.status) {
+      case 'SENT':
+        return <CheckIcon className="w-4 h-4 text-gray-400" />
+      case 'DELIVERED':
+        return (
+          <div className="flex">
+            <CheckIcon className="w-4 h-4 text-gray-400" />
+            <CheckIcon className="w-4 h-4 text-gray-400 -ml-2" />
+          </div>
+        )
+      case 'READ':
+        return (
+          <div className="flex">
+            <CheckIcon className="w-4 h-4 text-blue-500" />
+            <CheckIcon className="w-4 h-4 text-blue-500 -ml-2" />
+          </div>
+        )
+      case 'FAILED':
+        return <div className="w-4 h-4 rounded-full bg-red-500"></div>
+      default:
+        return null
+    }
+  }
+
+  const messageVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        type: "spring" as const, // <-- Ajout de 'as const'
+        stiffness: 300,
+        damping: 30,
+        duration: 0.4
+      }
+    },
+    exit: { opacity: 0, scale: 0.95, transition: { duration: 0.2 } }
+  }
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        ref={messageRef}
+        initial="hidden"
+        animate={isVisible ? "visible" : "hidden"}
+        exit="exit"
+        variants={messageVariants}
+        className={`flex items-end space-x-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}
+        onAnimationComplete={() => {
+          if (onAnimationComplete && isVisible) onAnimationComplete()
+        }}
+      >
+        {/* Avatar (pour les messages des autres) */}
+        {!isOwn && showAvatar && (
+          message.sender?.avatar ? (
+            <img
+              src={message.sender.avatar}
+              alt="Avatar"
+              className="w-10 h-10 rounded-full object-cover border-2 border-white/20"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-400 to-purple-500 text-white font-medium shadow-md">
+              {message.sender?.username?.[0]?.toUpperCase() || 'U'}
+            </div>
+          )
+        )}
+        {!isOwn && !showAvatar && <div className="w-10"></div>}
+
+        {/* Bulle de message */}
+        <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+          {/* Nom de l'expéditeur (pour les messages des autres) */}
+          {!isOwn && showAvatar && (
+            <span className="text-xs text-gray-700 mb-1 px-2">
+              {message.sender?.displayName || message.sender?.username || 'Utilisateur'}
+            </span>
+          )}
+
+          {/* Contenu du message */}
+          <div
+            className={`message-bubble ${isOwn ? 'message-sent' : 'message-received'} 
+              ${isLoading ? 'animate-pulse bg-opacity-70' : ''}`}
+          >
+            {/* Message de réponse (si applicable) */}
+            {message.replyTo && (
+              <div className="border-l-2 border-gray-300 pl-3 mb-2 text-sm opacity-75">
+                <p className="text-xs font-medium">
+                  {message.replyTo.sender?.displayName || message.replyTo.sender?.username || 'Utilisateur'}
+                </p>
+                <p className="truncate">{message.replyTo.content}</p>
+              </div>
+            )}
+
+            {/* Contenu principal */}
+            {message.type === 'IMAGE' ? (
+              <div className="space-y-2">
+                {/* Image avec aperçu */}
+                <div
+                  className="relative cursor-pointer group overflow-hidden rounded-lg shadow-md"
+                  onClick={() => toggleImageViewer(true)}
+                >
+                  <img
+                    src={message.content}
+                    alt={message.metadata?.fileName || 'Image'}
+                    className="max-w-xs max-h-64 rounded-lg object-cover transition-transform duration-300 group-hover:scale-105"
+                    style={{ maxWidth: '250px' }}
+                  />
+                  {/* Overlay au survol */}
+                  <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all flex items-center justify-center">
+                    <div className="opacity-0 group-hover:opacity-100 transition-opacity transform scale-90 group-hover:scale-100 text-white bg-black bg-opacity-60 px-3 py-2 rounded-full flex items-center space-x-2">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                      <span>Agrandir</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Nom du fichier si disponible */}
+                {message.metadata?.fileName && (
+                  <div className="text-xs text-gray-700 flex items-center space-x-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>{message.metadata.fileName}</span>
+                  </div>
+                )}
+              </div>
+            ) : message.type === 'AUDIO' ? (
+              <div className="audio-message-container w-full">
+                <VoiceMessage
+                  audioUrl={message.content}
+                  duration={message.metadata?.duration}
+                  isOwn={isOwn}
+                />
+                {message.metadata?.fileName && (
+                  <div className="text-xs text-gray-700 mt-1 flex items-center space-x-1">
+
+
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="whitespace-pre-wrap break-words">
+                {message.content}
+              </p>
+            )}
+
+            {/* Indicateur de chargement pour les anciens messages */}
+            {isLoading && (
+              <div className="flex items-center justify-center py-1">
+                <div className="loader-dots flex space-x-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Timestamp et statut */}
+          {showTimestamp && (
+            <div className={`flex items-center space-x-1 mt-1 px-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''
+              }`}>
+              <span className="text-xs text-gray-700">
+                {formatTime(message.createdAt)}
+              </span>
+              {isOwn && getStatusIcon()}
+            </div>
+          )}
+        </div>
+
+        {/* Spacer pour les messages propres */}
+        {isOwn && <div className="w-10"></div>}
+
+        {/* Visionneuse d'images */}
+        {message.type === 'IMAGE' && (
+          <ImageViewer
+            imageUrl={message.content}
+            isOpen={isImageViewerOpen}
+            onClose={() => toggleImageViewer(false)}
+            fileName={message.metadata?.fileName}
+          />
+        )}
+      </motion.div>
+    </AnimatePresence>
+  )
+}

@@ -1,0 +1,13 @@
+# Clés VAPID générées le 2025-08-04T02:05:46.893Z
+# Public Key (à utiliser côté client)
+BCCIJtbWSskvDl1uA75ISeN2I6fvt-iT5ukko7xiTD2UcURN56I0WZG0PoNdRaJAC_DlAUY2JMj3BBgEKhIBnBs
+
+# Private Key (à garder secret côté serveur)
+lY9mtMtCVns9eOVwQTlLLIrbdTakN0xE0T1fPcU_gWk
+
+# Configuration web-push
+webpush.setVapidDetails(
+  'mailto:your-email@example.com',
+  'BCCIJtbWSskvDl1uA75ISeN2I6fvt-iT5ukko7xiTD2UcURN56I0WZG0PoNdRaJAC_DlAUY2JMj3BBgEKhIBnBs',
+  'lY9mtMtCVns9eOVwQTlLLIrbdTakN0xE0T1fPcU_gWk'
+);

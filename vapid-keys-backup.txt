@@ -1,0 +1,8 @@
+# Nouvelles clés VAPID générées le 2025-08-04T02:20:10.545Z
+# Clés VAPID pour les notifications push
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=BDOUo7HvRIq8uV1v6qwtoA4kj82dxg3ZSESv4yvoOj4lSgbRCzFvc4mpq5_P-UDySTOsEUeDzIL8zoB_Xmu6FOo
+VAPID_PRIVATE_KEY=EAr_QQm8iSvWS6vzpFhGrb-zl5YRRs4g6TPvoxQtKjQ
+VAPID_SUBJECT=mailto:your-email@example.com
+
+# Configuration push notifications
+PUSH_NOTIFICATIONS_ENABLED=true
