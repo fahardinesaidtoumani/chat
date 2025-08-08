@@ -1,0 +1,83 @@
+// filepath: next.config.js
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  allowedDevOrigins: [
+    'chatv2.fsaidtoumani.live',
+    'http://localhost:3010'
+  ],
+  reactStrictMode: true,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  devIndicators: false,
+
+  // Injection du script de rafraîchissement en mode développement
+  async rewrites() {
+    return process.env.NODE_ENV === 'development'
+      ? [{ source: '/_next/static/development/_devRefresh', destination: '/dev-refresh-client.js' }]
+      : [];
+  },
+
+  // Configuration des headers pour le cache busting
+  async headers() {
+    return [
+      {
+        // Appliquer aux pages principales
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=0, must-revalidate',
+          },
+          {
+            key: 'X-Cache-Status',
+            value: 'BYPASS',
+          },
+        ],
+      },
+      {
+        // Configuration spéciale pour les assets statiques Next.js
+        source: '/_next/static/(.*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        // Service Worker - jamais de cache
+        source: '/sw.js',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
+          },
+          {
+            key: 'Pragma',
+            value: 'no-cache',
+          },
+          {
+            key: 'Expires',
+            value: '0',
+          },
+        ],
+      },
+      {
+        // API routes - pas de cache
+        source: '/api/(.*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
+          },
+        ],
+      },
+    ];
+  },
+};
+
+module.exports = nextConfig;
