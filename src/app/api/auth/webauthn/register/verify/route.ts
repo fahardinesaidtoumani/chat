@@ -48,18 +48,7 @@ export async function POST(request: NextRequest) {
       hostname
     )
 
-    console.log('Verification result:', {
-      verified: verification.verified,
-      hasRegistrationInfo: !!verification.registrationInfo,
-      credentialPublicKey: verification.registrationInfo?.credentialPublicKey ? 'present' : 'missing',
-      registrationInfoDetails: verification.registrationInfo ? {
-        counter: verification.registrationInfo.counter,
-        credentialDeviceType: verification.registrationInfo.credentialDeviceType,
-        credentialBackedUp: verification.registrationInfo.credentialBackedUp,
-        credentialPublicKeyType: typeof verification.registrationInfo.credentialPublicKey,
-        credentialPublicKeyLength: verification.registrationInfo.credentialPublicKey ? verification.registrationInfo.credentialPublicKey.length : 0
-      } : null
-    })
+    
 
     if (!verification.verified) {
       console.error('Verification failed: not verified')
