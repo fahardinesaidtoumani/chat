@@ -14,7 +14,7 @@ const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'Chat FhrCreate',
-  description: 'Application de messagerie instantanée avec WebAuthn et PWA',
+  description: 'Instant messaging app with WebAuthn and PWA',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="fr">
+    <html lang="en">
       <head>
         {/* PWA Meta Tags */}
         <meta name="application-name" content="Chat FhrCre@te" />
@@ -50,17 +50,17 @@ export default function RootLayout({
             <MobileOnlyRedirect />
             <ServiceWorkerRegistration />
             <UserStatusManager />
-            {/* Composants pour les notifications */}
+            {/* Components for notifications */}
             <NotificationPrompt />
 
             <div id="root">{children}</div>
           </VoiceCallProvider>
         </SafeAreaProvider>
 
-        {/* Overlay pour les notifications de connexion */}
+        {/* Overlay for connection status notifications */}
         <div id="connection-status" className="fixed top-4 right-4 z-50"></div>
 
-        {/* Overlay pour les notifications push */}
+        {/* Overlay for push notifications */}
         <div id="push-notifications" className="fixed bottom-4 left-4 z-50"></div>
       </body>
     </html>

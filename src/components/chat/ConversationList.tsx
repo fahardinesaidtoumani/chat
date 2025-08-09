@@ -13,7 +13,7 @@ export function ConversationList() {
   const { conversations, setActiveConversation, activeConversation, isLoadingConversations } = useChatStore()
   const { user } = useAuthStore()
 
-  // Filtrer les conversations selon la recherche
+  // Filter conversations based on search
   const filteredConversations = conversations.filter(conv =>
     conv.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     conv.participants.some(p =>
@@ -22,58 +22,59 @@ export function ConversationList() {
     )
   )
 
-  // Format de la date du dernier message
+  // Format the date of the last message
   const formatTime = (date: Date) => {
     const now = new Date()
     const diff = now.getTime() - date.getTime()
 
-    if (diff < 60000) return 'maintenant'
+    if (diff < 60000) return 'now'
     if (diff < 3600000) return `${Math.floor(diff / 60000)}m`
     if (diff < 86400000) return `${Math.floor(diff / 3600000)}h`
-    if (diff < 604800000) return `${Math.floor(diff / 86400000)}j`
+    if (diff < 604800000) return `${Math.floor(diff / 86400000)}d`
 
-    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
+    return date.toLocaleDateString('en-US', { day: '2-digit', month: '2-digit' })
   }
 
-  // Obtenir l'autre participant dans une conversation directe
+  // Get the other participant in a direct conversation
   const getOtherParticipant = (conv: Conversation) => {
     if (conv.type !== 'DIRECT') return null
     return conv.participants.find((p) => p.user.id !== user?.id)?.user || null
   }
 
-  // Obtenir le nom d'affichage de la conversation
+  // Get the display name of the conversation
   const getConversationName = (conv: Conversation) => {
     if (conv.type === 'GROUP') {
-      return conv.name || 'Groupe sans nom'
+      return conv.name || 'Unnamed group'
     }
 
-    // Pour une conversation directe
+    // For a direct conversation
     const otherParticipant = getOtherParticipant(conv)
-    return otherParticipant?.displayName || otherParticipant?.username || 'Utilisateur'
+    return otherParticipant?.displayName || otherParticipant?.username || 'User'
   }
 
   return (
     <div className="h-full flex flex-col">
-      {/* Barre de recherche */}
+      {/* Search bar */}
       <div className="p-4 border-b border-gray-100">
         <div className="relative">
           <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
           <input
             type="text"
-            placeholder="Rechercher des conversations..."
+            placeholder="Search conversations..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            autoComplete="off"
             className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
         </div>
       </div>
 
-      {/* Liste des conversations */}
+      {/* Conversation list */}
       <div className="flex-1 overflow-y-auto">
         {isLoadingConversations ? (
           <div className="p-8 text-center">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="text-gray-600">Chargement des conversations...</p>
+            <p className="text-gray-600">Loading conversations...</p>
           </div>
         ) : filteredConversations.length === 0 ? (
           <div className="p-8 text-center">
@@ -84,20 +85,20 @@ export function ConversationList() {
                 </div>
                 <div>
                   <h3 className="font-medium text-gray-900 mb-2">
-                    Aucune conversation
+                    No conversations
                   </h3>
                   <p className="text-sm text-gray-600">
-                    Commencez une nouvelle conversation pour démarrer
+                    Start a new conversation to begin
                   </p>
                 </div>
               </div>
             ) : (
               <div>
                 <h3 className="font-medium text-gray-900 mb-2">
-                  Aucun résultat
+                  No results
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Essayez avec un autre terme de recherche
+                  Try another search term
                 </p>
               </div>
             )}
@@ -124,11 +125,11 @@ export function ConversationList() {
                       </div>
                     ) : (
                       <Avatar
-                        user={getOtherParticipant(conversation) || { username: 'Utilisateur', displayName: 'Utilisateur' }}
+                        user={getOtherParticipant(conversation) || { username: 'User', displayName: 'User' }}
                         size="medium"
                       />
                     )}
-                    {/* Indicateur de statut en ligne */}
+                    {/* Online status indicator */}
                     {conversation.type === 'DIRECT' && (() => {
                       const otherParticipant = conversation.participants.find(p => p.user.id !== user?.id)
                       return (
@@ -140,7 +141,7 @@ export function ConversationList() {
                     })()}
                   </div>
 
-                  {/* Informations de la conversation */}
+                  {/* Conversation information */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-1">
                       <h3 className={`truncate ${conversation.unreadCount > 0 ? 'font-bold text-gray-900' : 'font-semibold text-gray-900'}`}>
@@ -159,10 +160,10 @@ export function ConversationList() {
                           ? (conversation.lastMessage.content.length > 9
                             ? `${conversation.lastMessage.content.substring(0, 9)}...`
                             : conversation.lastMessage.content)
-                          : 'Aucun message'}
+                          : 'No messages'}
                       </p>
 
-                      {/* Badge de messages non lus */}
+                      {/* Unread messages badge */}
                       {conversation.unreadCount > 0 && (
                         <motion.div
                           initial={{ scale: 0 }}
