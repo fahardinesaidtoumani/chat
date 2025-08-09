@@ -13,14 +13,15 @@
   --primary-900: #3730a3;
 
   /* Messages avec palette sombre */
-  --message-sent: #4338ca;
-  --message-received: #1f2937;
-  --message-read: #059669;
+  --message-sent: bg-blue-500;
+  --message-received: bg-gray-800;
+  --message-read: bg-green-500;
+  --message-send: bg-yellow-500;
 
   /* Statuts avec meilleur contraste */
-  --status-online: #10b981;
-  --status-away: #f59e0b;
-  --status-offline: #6b7280;
+  --status-online: bg-green-500;
+  --status-away: bg-yellow-500;
+  --status-offline: bg-gray-500;
 
   /* Variables pour l'effet verre liquide dark mode */
   --glass-bg: rgba(30, 41, 59, 0.4);

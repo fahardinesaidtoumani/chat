@@ -90,12 +90,22 @@ export async function POST(request: NextRequest) {
       });
 
       if (existingConversation) {
-        // Retourner la conversation existante
+        // Calculer le nombre de non lus pour le demandeur (userId1 supposé être l'appelant ici)
+        const lastReadAt = existingConversation.participants.find(p => p.userId === userId1)?.lastReadAt || null
+        const unreadCount = await prisma.message.count({
+          where: {
+            conversationId: existingConversation.id,
+            senderId: { not: userId1 },
+            ...(lastReadAt ? { createdAt: { gt: lastReadAt } } : {})
+          }
+        })
+
+        // Retourner la conversation existante avec lastMessage et unreadCount
         return NextResponse.json({
           ...existingConversation,
           lastMessage: existingConversation.messages[0] || null,
           messages: existingConversation.messages,
-          unreadCount: 0 // TODO: Calculer le nombre de messages non lus
+          unreadCount
         })
       }
     }

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { devtools, subscribeWithSelector } from 'zustand/middleware'
 import type { ChatStore, Message, Conversation } from '@/types'
+import { useAuthStore } from '@/stores/auth'
 
 export const useChatStore = create<ChatStore>()(
   devtools(
@@ -45,34 +46,62 @@ export const useChatStore = create<ChatStore>()(
       setActiveConversation: async (conversationId: string | null) => {
         set({ activeConversation: conversationId })
 
-        // Charger uniquement les 15 derniers messages de la conversation
+        // Charger uniquement les derniers messages de la conversation et mettre à jour l'état de lecture
         if (conversationId) {
           try {
-            const response = await fetch(`/api/messages?conversationId=${encodeURIComponent(conversationId)}&limit=20`);
+            const response = await fetch(`/api/messages?conversationId=${encodeURIComponent(conversationId)}&limit=20`)
+            let loadedMessages: Message[] = []
             if (response.ok) {
-              const messages = await response.json();
+              loadedMessages = await response.json()
               set((state) => ({
                 messages: {
                   ...state.messages,
-                  [conversationId]: messages
+                  [conversationId]: loadedMessages
                 }
-              }));
+              }))
             }
-          } catch (error) {
-            console.error("Erreur lors du chargement des messages:", error);
-          }
 
-          // Marquer les messages comme lus quand on ouvre une conversation
-          const messages = get().messages[conversationId] || []
-          const unreadMessages = messages.filter(msg => !msg.readAt && msg.senderId !== get().messages[conversationId]?.[0]?.senderId)
+            // Mettre à jour lastReadAt côté serveur pour cette conversation et cet utilisateur
+            const currentUserId = useAuthStore.getState().user?.id
+            if (currentUserId) {
+              fetch('/api/conversations/read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ conversationId, userId: currentUserId })
+              }).catch(() => { /* noop */ })
+            }
 
-          unreadMessages.forEach(msg => {
-            fetch('/api/messages/read', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ messageId: msg.id })
+            // Mettre à jour localement: marquer comme lus les messages reçus (pas les nôtres)
+            const now = new Date()
+            set((state) => {
+              const currentMessages = loadedMessages.length > 0
+                ? loadedMessages
+                : (state.messages[conversationId] || [])
+
+              const updatedMessages = currentMessages.map((msg) => {
+                const isFromOtherUser = msg.senderId !== currentUserId
+                if (isFromOtherUser) {
+                  return { ...msg, status: 'READ', readAt: now }
+                }
+                return msg
+              })
+
+              // Remettre le compteur non lus à 0 pour cette conversation
+              const updatedConversations = state.conversations.map((conv) =>
+                conv.id === conversationId ? { ...conv, unreadCount: 0 } : conv
+              )
+
+              return {
+                messages: {
+                  ...state.messages,
+                  [conversationId]: updatedMessages
+                },
+                conversations: updatedConversations
+              }
             })
-          })
+          } catch (error) {
+            console.error('Erreur lors du chargement des messages:', error)
+          }
         }
       },
 
@@ -142,31 +171,35 @@ export const useChatStore = create<ChatStore>()(
         // Mettre à jour la conversation avec le dernier message et la trier
         set((state) => {
           // Trouver la conversation concernée
-          const targetConv = state.conversations.find(c => c.id === message.conversationId);
+          const targetConv = state.conversations.find(c => c.id === message.conversationId)
 
           // Si la conversation n'existe pas, ne rien faire
-          if (!targetConv) return state;
+          if (!targetConv) return state
+
+          const currentUserId = useAuthStore.getState().user?.id
+          const isFromOtherUser = message.senderId !== currentUserId
+          const isActive = targetConv.id === state.activeConversation
 
           // Mettre à jour la conversation
           const updatedConv = {
             ...targetConv,
             lastMessage: message,
             updatedAt: message.createdAt,
-            unreadCount: targetConv.id === state.activeConversation ? 0 : targetConv.unreadCount + 1
-          };
+            unreadCount: isActive ? 0 : (isFromOtherUser ? (targetConv.unreadCount + 1) : targetConv.unreadCount)
+          }
 
           // Créer une nouvelle liste sans la conversation cible
-          const otherConvs = state.conversations.filter(c => c.id !== message.conversationId);
+          const otherConvs = state.conversations.filter(c => c.id !== message.conversationId)
 
           // Ajouter la conversation mise à jour et trier par date
           const sortedConversations = [updatedConv, ...otherConvs].sort((a, b) =>
             new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-          );
+          )
 
           return {
             conversations: sortedConversations
-          };
-        });
+          }
+        })
       },
 
       updateMessage: (message: Message) => {

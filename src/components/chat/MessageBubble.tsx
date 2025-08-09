@@ -137,7 +137,7 @@ export function MessageBubble({
         animate={isVisible ? "visible" : "hidden"}
         exit="exit"
         variants={messageVariants}
-        className={`flex items-end space-x-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}
+        className={`flex items-center space-x-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}
         onAnimationComplete={() => {
           if (onAnimationComplete && isVisible) onAnimationComplete()
         }}
@@ -159,7 +159,7 @@ export function MessageBubble({
         {!isOwn && !showAvatar && <div className="w-10"></div>}
 
         {/* Bulle de message */}
-        <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+        <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-center'}`}>
           {/* Nom de l'expéditeur (pour les messages des autres) */}
           {!isOwn && showAvatar && (
             <span className="text-xs text-gray-700 mb-1 px-2">
@@ -169,16 +169,36 @@ export function MessageBubble({
 
           {/* Contenu du message */}
           <div
-            className={`message-bubble ${isOwn ? 'message-sent' : 'message-received'} 
+            className={`message-bubble ${isOwn ? 'bg-blue-500 text-white' : 'glass text-gray-100'} 
               ${isLoading ? 'animate-pulse bg-opacity-70' : ''}`}
+            style={{
+              background: isOwn
+                ? '#3B82F6'
+                : 'rgba(255,255,255,0.10)',
+              color: isOwn ? '#FFFFFF' : '#F3F4F6',
+              backdropFilter: isOwn ? undefined : 'blur(16px) saturate(180%)',
+              WebkitBackdropFilter: isOwn ? undefined : 'blur(16px) saturate(180%)',
+              border: isOwn ? 'none' : '1.5px solid rgba(255,255,255,0.10)',
+              boxShadow: '0 2px 12px 2px rgba(31,41,55,0.18), 0 1.5px 8px 0 rgba(0,0,0,0.10)',
+              borderRadius: '1rem',
+              position: 'relative',
+              overflow: 'hidden',
+              minWidth: '40px',
+              maxWidth: '90vw',
+              padding: '0.45rem 0.85rem',
+              marginBottom: '1px',
+              fontSize: '0.97rem',
+              lineHeight: '1.35',
+              transition: 'box-shadow 0.2s',
+            }}
           >
             {/* Message de réponse (si applicable) */}
             {message.replyTo && (
-              <div className="border-l-2 border-gray-300 pl-3 mb-2 text-sm opacity-75">
-                <p className="text-xs font-medium">
+              <div className="border-l-2 border-blue-200/60 pl-3 mb-2 text-sm opacity-80 bg-white/10 rounded-md py-1">
+                <p className="text-xs font-semibold text-blue-700/80">
                   {message.replyTo.sender?.displayName || message.replyTo.sender?.username || 'Utilisateur'}
                 </p>
-                <p className="truncate">{message.replyTo.content}</p>
+                <p className="truncate text-gray-700/80">{message.replyTo.content}</p>
               </div>
             )}
 
@@ -232,7 +252,7 @@ export function MessageBubble({
                 )}
               </div>
             ) : (
-              <p className="whitespace-pre-wrap break-words">
+              <p className={`whitespace-pre-wrap break-words ${isOwn ? 'text-white' : 'text-gray-100'} drop-shadow-[0_1px_2px_rgba(255,255,255,0.10)]`}>
                 {message.content}
               </p>
             )}
@@ -241,9 +261,9 @@ export function MessageBubble({
             {isLoading && (
               <div className="flex items-center justify-center py-1">
                 <div className="loader-dots flex space-x-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-blue-400/80 animate-bounce shadow-lg" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-blue-300/80 animate-bounce shadow-lg" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-blue-200/80 animate-bounce shadow-lg" style={{ animationDelay: '300ms' }}></div>
                 </div>
               </div>
             )}

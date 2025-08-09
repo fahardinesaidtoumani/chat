@@ -143,7 +143,7 @@ export function ConversationList() {
                   {/* Informations de la conversation */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-semibold text-gray-900 truncate">
+                      <h3 className={`truncate ${conversation.unreadCount > 0 ? 'font-bold text-gray-900' : 'font-semibold text-gray-900'}`}>
                         {getConversationName(conversation)}
                       </h3>
                       {conversation.lastMessage && (
@@ -154,7 +154,7 @@ export function ConversationList() {
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <p className="text-sm text-gray-600 truncate">
+                      <p className={`text-sm truncate ${conversation.unreadCount > 0 ? 'font-bold text-gray-900' : 'text-gray-600'}`}>
                         {conversation.lastMessage?.content
                           ? (conversation.lastMessage.content.length > 9
                             ? `${conversation.lastMessage.content.substring(0, 9)}...`
@@ -167,7 +167,7 @@ export function ConversationList() {
                         <motion.div
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
-                          className="bg-blue-600 text-white text-xs rounded-full px-2 py-1 min-w-[20px] text-center"
+                          className="bg-blue-600 text-white text-xs rounded-full px-2 py-1 min-w-[24px] text-center font-bold ml-2"
                         >
                           {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
                         </motion.div>

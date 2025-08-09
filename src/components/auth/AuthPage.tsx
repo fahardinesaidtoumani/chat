@@ -122,7 +122,7 @@ export function AuthPage() {
             >
               Se connecter
             </motion.button>
-            <motion.button
+            {/* <motion.button
               onClick={() => setMode('register')}
               className={`flex-1 py-3 px-6 rounded-xl text-sm font-semibold transition-all duration-300 ${mode === 'register'
                 ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white shadow-lg'
@@ -132,7 +132,7 @@ export function AuthPage() {
               whileTap={{ scale: 0.98 }}
             >
               S&apos;inscrire
-            </motion.button>
+            </motion.button> */}
           </motion.div>
 
           {/* Contenu du formulaire */}
@@ -146,7 +146,7 @@ export function AuthPage() {
               className="space-y-4"
             >
               {/* Champ nom d'utilisateur pour l'inscription */}
-              {mode === 'register' && (
+              {/* {mode === 'register' && (
                 <motion.div
                   className="space-y-3"
                   initial={{ opacity: 0, y: 10 }}
@@ -165,7 +165,7 @@ export function AuthPage() {
                     required
                   />
                 </motion.div>
-              )}
+              )} */}
 
               {/* Champ nom d'utilisateur pour la connexion */}
               {mode === 'login' && (

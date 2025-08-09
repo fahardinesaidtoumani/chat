@@ -1,7 +1,7 @@
 import { Server as HTTPServer } from 'http'
 import { Server as IOServer, Socket } from 'socket.io'
 import { PrismaClient } from '@prisma/client'
-import { sendMessageNotification } from './push-notifications'
+import { sendMessageNotification, sendPushNotificationToUser } from './push-notifications'
 import type { ServerToClientEvents, ClientToServerEvents, User, Message } from '@/types'
 
 // Initialiser Prisma
@@ -134,22 +134,73 @@ export function handleConnection(
         data: { updatedAt: new Date() }
       })
 
-      // Envoyer le message à tous les participants de la conversation
+      // Envoyer le message à tous les participants de la conversation (room conversation)
       io.to(`conversation:${conversationId}`).emit('message:new', message as unknown as Message)
 
-      // Envoyer des notifications push aux participants hors ligne
+      // Envoyer aussi le message aux rooms utilisateur pour toucher les clients
+      // qui n'ont pas rejoint la room de la conversation (liste de conversations ouverte)
+      conversation.participants.forEach((participant) => {
+        io.to(`user:${participant.userId}`).emit('message:new', message as unknown as Message)
+      })
+
+      // Envoyer des notifications push aux participants hors ligne (sans Socket)
       try {
-        await sendMessageNotification({
-          conversationId,
-          messageId: message.id,
-          senderId: socket.userId!,
-          senderName: message.sender.displayName || message.sender.username,
-          messageText: content,
-          timestamp: message.createdAt.toISOString(),
+        // 1) Déterminer les utilisateurs actuellement connectés (avec socket)
+        const connectedUsers = new Set<string>()
+        for (const [_, s] of io.sockets.sockets) {
+          const anySocket = s as unknown as { userId?: string }
+          if (anySocket.userId) connectedUsers.add(anySocket.userId)
+        }
+
+        // 2) Récupérer les participants éligibles (hors expéditeur) avec abonnements actifs
+        const convo = await prisma.conversation.findUnique({
+          where: { id: conversationId },
+          include: {
+            participants: {
+              where: { userId: { not: socket.userId! } },
+              include: {
+                user: {
+                  include: { pushSubscriptions: { where: { isActive: true } } }
+                }
+              }
+            }
+          }
         })
-        console.log(`📱 Notifications push envoyées pour le message ${message.id}`)
+
+        if (convo) {
+          const offlineParticipants = convo.participants.filter(p => p.user.pushSubscriptions.length > 0 && !connectedUsers.has(p.userId))
+
+          if (offlineParticipants.length > 0) {
+            const payload = {
+              title: `Nouveau message de ${message.sender.displayName || message.sender.username}`,
+              body: content.length > 100 ? `${content.substring(0, 100)}...` : content,
+              icon: '/icons/icon-192x192.png',
+              badge: '/icons/icon-32x32.png',
+              tag: `msg-${message.id}`.slice(0, 32),
+              data: {
+                type: 'message',
+                conversationId,
+                messageId: message.id,
+                senderId: socket.userId!,
+                senderName: message.sender.displayName || message.sender.username,
+                timestamp: message.createdAt.toISOString(),
+              },
+              actions: [
+                { action: 'view', title: 'Voir', icon: '/icons/chat-icon.svg' },
+                { action: 'reply', title: 'Répondre', icon: '/icons/chat-icon.svg' },
+              ],
+              requireInteraction: false,
+              silent: false,
+            } as const
+
+            await Promise.allSettled(
+              offlineParticipants.map(p => sendPushNotificationToUser(p.userId, payload))
+            )
+            console.log(`📱 Notifications push envoyées (offline) pour le message ${message.id} à ${offlineParticipants.length} utilisateur(s)`)
+          }
+        }
       } catch (notificationError) {
-        console.error('Erreur lors de l\'envoi des notifications push:', notificationError)
+        console.error('Erreur lors de l\'envoi des notifications push (offline):', notificationError)
         // Ne pas faire échouer l'envoi du message si les notifications échouent
       }
 
@@ -173,11 +224,27 @@ export function handleConnection(
         data: {
           status: 'READ',
           readAt
-        }
+        },
+        select: { id: true, conversationId: true, senderId: true }
       })
 
-      // Notifier les autres participants
-      socket.broadcast.emit('message:read', messageId, readAt)
+      // Mettre à jour le lastReadAt du participant lecteur pour cette conversation
+      if (message?.conversationId && socket.userId) {
+        await prisma.conversationParticipant.updateMany({
+          where: { conversationId: message.conversationId, userId: socket.userId },
+          data: { lastReadAt: readAt }
+        })
+      }
+
+      // Notifier les autres participants dans la room de la conversation
+      if (message?.conversationId) {
+        io.to(`conversation:${message.conversationId}`).emit('message:read', messageId, readAt)
+      }
+
+      // Notifier aussi l'expéditeur directement via sa room utilisateur pour garantir la réception
+      if (message?.senderId) {
+        io.to(`user:${message.senderId}`).emit('message:read', messageId, readAt)
+      }
 
     } catch (error) {
       console.error('Erreur lecture message:', error)

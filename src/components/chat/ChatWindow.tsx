@@ -36,7 +36,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
 
   const { user } = useAuthStore()
   const { messages, typingUsers, conversations, updateAllUsersStatus } = useChatStore()
-  const { sendMessage, joinConversation, leaveConversation } = useSocket()
+  const { sendMessage, joinConversation, leaveConversation, markAsRead } = useSocket()
   const { handleTyping, handleStopTyping } = useTypingIndicator(conversationId)
   const { initiateCall, isCallActive } = useVoiceCall()
 
@@ -173,9 +173,23 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
       const isFromOtherUser = lastMessage.senderId !== user?.id;
 
       // Ne pas scroller si on charge des messages plus anciens (pagination)
-      if (isRecentMessage && isFromOtherUser && isAtBottom() && !isLoadingMore) {
-        // UN SEUL timeout avec délai raisonnable
-        setTimeout(scrollToBottom, 100);
+      if (!isLoadingMore && isFromOtherUser) {
+        // Si on est en bas et message récent, scroll doux
+        if (isRecentMessage && isAtBottom()) {
+          setTimeout(scrollToBottom, 100)
+        } else {
+          // Sinon forcer le scroll pour "faire remonter" le message reçu
+          setTimeout(() => scrollToBottom(true), 100)
+        }
+      }
+
+      // Si la conversation est active, marquer immédiatement comme lus les messages non lus reçus
+      if (currentConversation) {
+        const unreadFromOthers = conversationMessages.filter((m) => m.senderId !== user?.id && !m.readAt)
+        if (unreadFromOthers.length > 0) {
+          // Emettre un read pour chacun (évite d'avoir un bulk pour l'instant)
+          unreadFromOthers.forEach((m) => markAsRead(m.id))
+        }
       }
     }
   }, [conversationMessages.length, user?.id, scrollToBottom, isLoadingMore]); // Ajout isLoadingMore pour éviter scroll pendant pagination
@@ -309,18 +323,18 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
       <AnimatePresence>
         {!isSidebarVisible && !isViewingImage && (
           <motion.div
-            className="fixed top-0 left-0 right-0 z-50 border-b border-gray-200/30 rounded-3xl backdrop-blur-lg bg-white/30 dark:bg-gray-900/30 shadow-lg"
+            className="fixed top-0 left-0 right-0 z-50 border-b border-gray-200/30 rounded-2xl backdrop-blur-lg bg-white/30 dark:bg-gray-900/30 shadow-lg"
             style={{
-              top: 'max(10px, env(safe-area-inset-top))',
-              paddingLeft: 'max(16px, env(safe-area-inset-left))',
-              paddingRight: 'max(16px, env(safe-area-inset-right))',
-              paddingTop: '20px',
-              paddingBottom: '20px',
-              boxShadow: '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
-              backdropFilter: 'blur(15px)',
-              WebkitBackdropFilter: 'blur(15px)',
+              top: 'max(4px, env(safe-area-inset-top))',
+              paddingLeft: 'max(8px, env(safe-area-inset-left))',
+              paddingRight: 'max(8px, env(safe-area-inset-right))',
+              paddingTop: '8px',
+              paddingBottom: '8px',
+              boxShadow: '0 4px 16px 0 rgba(31, 38, 135, 0.07)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
               border: '1px solid rgba(255, 255, 255, 0.18)',
-              margin: '0 12px'
+              margin: '0 6px'
             }}
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -497,18 +511,18 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
       <AnimatePresence>
         {!isSidebarVisible && !isViewingImage && (
           <motion.div
-            className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200/30 rounded-3xl backdrop-blur-lg bg-white/30 dark:bg-gray-900/30 shadow-lg"
+            className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200/30 rounded-2xl backdrop-blur-lg bg-white/30 dark:bg-gray-900/30 shadow-lg"
             style={{
-              bottom: 'max(90px, env(safe-area-inset-bottom) + 30px)',
-              paddingLeft: 'max(16px, env(safe-area-inset-left))',
-              paddingRight: 'max(16px, env(safe-area-inset-right))',
-              paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
-              paddingTop: '20px',
-              boxShadow: '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
-              backdropFilter: 'blur(15px)',
-              WebkitBackdropFilter: 'blur(15px)',
+              bottom: 'max(80px, env(safe-area-inset-bottom))',
+              paddingLeft: 'max(8px, env(safe-area-inset-left))',
+              paddingRight: 'max(8px, env(safe-area-inset-right))',
+              paddingBottom: 'max(50px, env(safe-area-inset-bottom))',
+              paddingTop: '8px',
+              boxShadow: '0 4px 16px 0 rgba(31, 38, 135, 0.07)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
               border: '1px solid rgba(255, 255, 255, 0.18)',
-              margin: '0 12px'
+              margin: '0 6px'
             }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -517,9 +531,9 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
           >
             <div className="flex items-end space-x-3">
               {/* Boutons d'attachement */}
-              <div className="flex space-x-2">
+              <div className="flex space-x-1">
                 <button
-                  className="p-3 bg-blue-50/70 text-blue-500 hover:text-blue-600 hover:bg-blue-100/80 rounded-full transition-colors shadow-sm"
+                  className="p-2 bg-blue-50/70 text-blue-500 hover:text-blue-600 hover:bg-blue-100/80 rounded-full transition-colors shadow-sm"
                   onClick={() => setShowImageSelector(true)}
                   title="Envoyer une image"
                 >
@@ -527,7 +541,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                 </button>
 
                 <button
-                  className="p-3 bg-purple-50/70 text-purple-500 hover:text-purple-600 hover:bg-purple-100/80 rounded-full transition-colors shadow-sm"
+                  className="p-2 bg-purple-50/70 text-purple-500 hover:text-purple-600 hover:bg-purple-100/80 rounded-full transition-colors shadow-sm"
                   onClick={() => setShowVoiceRecorder(true)}
                   title="Enregistrer un message vocal"
                 >
@@ -544,9 +558,9 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                   onChange={(e) => handleInputChange(e.target.value)}
                   onKeyPress={handleKeyPress}
                   placeholder="Tapez votre message..."
-                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none
                     bg-gray-800 text-white placeholder-gray-400 transition-colors
-                    dark:bg-gray-800 dark:text-white dark:placeholder-gray-400"
+                    dark:bg-gray-800 dark:text-white dark:placeholder-gray-400 text-[1rem]"
                   autoFocus
                 />
               </div>
@@ -555,7 +569,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
               <motion.button
                 onClick={handleSendMessage}
                 disabled={!message.trim()}
-                className={`p-3 rounded-full transition-all ${message.trim()
+                className={`p-2 rounded-full transition-all ${message.trim()
                   ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md'
                   : 'bg-gray-100 text-gray-400 cursor-not-allowed'
                   }`}
