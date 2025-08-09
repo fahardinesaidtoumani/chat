@@ -12,7 +12,7 @@ export function useSocket() {
   const [isConnected, setIsConnected] = useState(false)
   const [isNetworkOnline, setIsNetworkOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true)
   const { user, isAuthenticated } = useAuthStore()
-  const { addMessage, setTyping, setUserOnline, loadConversations } = useChatStore()
+  const { addMessage, setTyping, setUserOnline, loadConversations, markAsRead: markAsReadInStore, activeConversation } = useChatStore()
 
   // Fonction pour envoyer un heartbeat
   const sendHeartbeat = useCallback(() => {
@@ -125,11 +125,20 @@ export function useSocket() {
     // Événements de messages
     socket.on('message:new', (message) => {
       addMessage(message)
+
+      // Si la conversation est active et que le message vient d'un autre utilisateur,
+      // marquer immédiatement comme lu (temps réel)
+      if (user && activeConversation === message.conversationId && message.senderId !== user.id) {
+        // Mettre à jour le store localement pour feedback instantané
+        markAsReadInStore(message.id)
+        // Émettre l'évènement socket pour prévenir l'expéditeur
+        socket.emit('message:read', message.id)
+      }
     })
 
     socket.on('message:read', (messageId, readAt) => {
-      // TODO: Mettre à jour le statut du message dans le store
-      console.log(`Message ${messageId} lu à ${readAt}`)
+      // Mettre à jour le statut du message dans le store
+      markAsReadInStore(messageId)
     })
 
     // Événements de frappe

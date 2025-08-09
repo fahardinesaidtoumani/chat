@@ -64,12 +64,27 @@ export async function GET(request: NextRequest) {
             }
         })
 
-        // Formater les conversations pour correspondre au format attendu par le frontend
-        const formattedConversations = conversations.map(conversation => ({
-            ...conversation,
-            lastMessage: conversation.messages[0] || null,
-            // Calculer le nombre de messages non lus (ceci est une simplification, à implémenter correctement)
-            unreadCount: 0
+        // Calcul du nombre de messages non lus par conversation pour cet utilisateur
+        const formattedConversations = await Promise.all(conversations.map(async (conversation) => {
+            const lastReadAt = conversation.participants.find(p => p.userId === userId)?.lastReadAt || null
+
+            // Compter les messages non lus: messages créés après lastReadAt ET envoyés par quelqu'un d'autre
+            const unreadCount = await prisma.message.count({
+                where: {
+                    conversationId: conversation.id,
+                    senderId: { not: userId },
+                    ...(lastReadAt
+                        ? { createdAt: { gt: lastReadAt } }
+                        : {}),
+                    // Si lastReadAt est null (jamais ouvert), tous les messages des autres sont non lus
+                }
+            })
+
+            return {
+                ...conversation,
+                lastMessage: conversation.messages[0] || null,
+                unreadCount
+            }
         }))
 
         return NextResponse.json(formattedConversations)
