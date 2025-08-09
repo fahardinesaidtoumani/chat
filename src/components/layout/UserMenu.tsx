@@ -31,18 +31,18 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
 
   const copyShortId = () => {
     navigator.clipboard.writeText(`@${user.shortId}`)
-    // TODO: Afficher une notification
-    console.log('ID court copié !')
+    // TODO: Show a notification
+    console.log('Short ID copied!')
   }
 
   const goToProfile = () => {
-    console.log('🔄 Navigation vers le profil...')
-    console.log('🔍 État actuel user:', user)
+    console.log('🔄 Navigating to profile...')
+    console.log('🔍 Current user state:', user)
     console.log('🔍 User ID:', user?.id)
     setIsOpen(false)
-    console.log('🔄 Router.push vers /profile')
+    console.log('🔄 Router.push to /profile')
     router.push('/profile')
-    console.log('✅ Router.push exécuté')
+    console.log('✅ Router.push executed')
   }
 
   return (
@@ -87,7 +87,7 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
             className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-xl shadow-lg z-30"
           >
             <div className="p-2 space-y-1">
-              {/* Informations utilisateur */}
+              {/* User info */}
               <div className="px-3 py-2 border-b border-gray-100">
                 <p className="text-sm font-medium text-gray-900">
                   {user.displayName || user.username}
@@ -96,7 +96,7 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
                   onClick={copyShortId}
                   className="text-xs text-blue-600 hover:text-blue-700 transition-colors"
                 >
-                  @{user.shortId} (cliquer pour copier)
+                  @{user.shortId} (click to copy)
                 </button>
               </div>
 
@@ -104,13 +104,13 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
               <button
                 onClick={() => {
                   setIsOpen(false)
-                  // TODO: Ouvrir les paramètres
-                  console.log('Paramètres')
+                  // TODO: Open settings
+                  console.log('Settings')
                 }}
                 className="w-full flex items-center space-x-3 px-3 py-2 text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
               >
                 <Cog6ToothIcon className="w-5 h-5 text-gray-400" />
-                <span>Paramètres</span>
+                <span>Settings</span>
               </button>
 
               <button
@@ -131,7 +131,7 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
                 className="w-full flex items-center space-x-3 px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
               >
                 <ArrowRightOnRectangleIcon className="w-5 h-5" />
-                <span>Se déconnecter</span>
+                <span>Log out</span>
               </button>
             </div>
           </motion.div>

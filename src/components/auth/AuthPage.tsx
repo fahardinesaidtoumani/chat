@@ -16,7 +16,7 @@ export function AuthPage() {
   useAuthWithNotifications(isAuthenticated);
 
   const handleSuccess = () => {
-    console.log('Authentification réussie !')
+    console.log('Authentication successful!')
     setIsAuthenticated(true);
   }
 
@@ -27,7 +27,7 @@ export function AuthPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Éléments de fond animés */}
+      {/* Animated background elements */}
       <div className="absolute inset-0">
         <motion.div
           className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-500/20 rounded-full mix-blend-multiply filter blur-xl"
@@ -70,13 +70,13 @@ export function AuthPage() {
         />
       </div>
 
-      {/* Conteneur principal */}
+      {/* Main container */}
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         className="relative backdrop-blur-xl bg-white/10 border border-white/20 rounded-3xl shadow-2xl p-8 w-full max-w-md"
       >
-        {/* En-tête */}
+        {/* Header */}
         <div className="text-center mb-8">
           <motion.div
             className="mx-auto w-20 h-20 bg-gradient-to-r from-purple-400 via-blue-400 to-cyan-400 rounded-3xl flex items-center justify-center mb-6 shadow-xl"
@@ -91,7 +91,7 @@ export function AuthPage() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
           >
-            Chat FhrCreate
+            FhrCreate Chat
           </motion.h1>
           <motion.p
             className="text-gray-300 text-lg"
@@ -99,12 +99,12 @@ export function AuthPage() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3 }}
           >
-            Messagerie moderne et sécurisée
+            Modern and secure messaging
           </motion.p>
         </div>
 
         <div className="space-y-6">
-          {/* Sélecteur de mode avec effet glassmorphism */}
+          {/* Mode selector with glassmorphism effect */}
           <motion.div
             className="flex backdrop-blur-sm bg-white/10 border border-white/20 rounded-2xl p-1"
             initial={{ opacity: 0, x: -20 }}
@@ -120,7 +120,7 @@ export function AuthPage() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              Se connecter
+              Sign in
             </motion.button>
             {/* <motion.button
               onClick={() => setMode('register')}
@@ -131,11 +131,11 @@ export function AuthPage() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
-              S&apos;inscrire
+              Sign up
             </motion.button> */}
           </motion.div>
 
-          {/* Contenu du formulaire */}
+          {/* Form content */}
           <AnimatePresence mode="wait">
             <motion.div
               key={mode}
@@ -145,7 +145,7 @@ export function AuthPage() {
               transition={{ duration: 0.3 }}
               className="space-y-4"
             >
-              {/* Champ nom d'utilisateur pour l'inscription */}
+              {/* Username field for registration */}
               {/* {mode === 'register' && (
                 <motion.div
                   className="space-y-3"
@@ -154,20 +154,20 @@ export function AuthPage() {
                   transition={{ delay: 0.1 }}
                 >
                   <label className="block text-sm font-medium text-gray-200">
-                    Nom d&apos;utilisateur
+                    Username
                   </label>
                   <input
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Choisissez votre nom d'utilisateur"
+                    placeholder="Choose your username"
                     className="w-full px-4 py-4 backdrop-blur-sm bg-white/10 border border-white/20 rounded-2xl focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all text-white placeholder-gray-400"
                     required
                   />
                 </motion.div>
               )} */}
 
-              {/* Champ nom d'utilisateur pour la connexion */}
+              {/* Username field for login */}
               {mode === 'login' && (
                 <motion.div
                   className="space-y-3"
@@ -176,22 +176,22 @@ export function AuthPage() {
                   transition={{ delay: 0.1 }}
                 >
                   <label className="block text-sm font-medium text-gray-200">
-                    Nom d&apos;utilisateur ou ID court (optionnel)
+                    Username or short ID (optional)
                   </label>
                   <input
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="ex: Alice ou @B9SmHdSs"
+                    placeholder="e.g. Alice or @B9SmHdSs"
                     className="w-full px-4 py-4 backdrop-blur-sm bg-white/10 border border-white/20 rounded-2xl focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all text-white placeholder-gray-400"
                   />
                   <p className="text-xs text-gray-400">
-                    Laissez vide pour une détection automatique
+                    Leave empty for automatic detection
                   </p>
                 </motion.div>
               )}
 
-              {/* Bouton WebAuthn */}
+              {/* WebAuthn button */}
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -207,7 +207,7 @@ export function AuthPage() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Message d'erreur */}
+          {/* Error message */}
           <AnimatePresence>
             {error && (
               <motion.div
@@ -221,7 +221,7 @@ export function AuthPage() {
             )}
           </AnimatePresence>
 
-          {/* Info WebAuthn avec style moderne */}
+          {/* WebAuthn info with modern style */}
           <motion.div
             className="text-center pt-6 border-t border-white/20"
             initial={{ opacity: 0 }}
@@ -238,12 +238,12 @@ export function AuthPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
                 </div>
-                <span className="font-medium">Authentification biométrique disponible</span>
+                <span className="font-medium">Biometric authentication available</span>
               </motion.div>
 
               <div className="text-xs text-gray-400 space-y-2">
-                <p className="font-medium">🔥 Authentification sans mot de passe</p>
-                <p>Utilisez Face ID, Touch ID ou clé de sécurité</p>
+                <p className="font-medium">🔥 Passwordless authentication</p>
+                <p>Use Face ID, Touch ID or security key</p>
               </div>
             </div>
           </motion.div>

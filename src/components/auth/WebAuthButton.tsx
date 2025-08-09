@@ -50,18 +50,18 @@ export function WebAuthButton({ mode, username, onSuccess, onError }: WebAuthBut
 
   const getButtonText = () => {
     if (isLoading) {
-      return mode === 'register' ? 'Inscription en cours...' : 'Connexion en cours...'
+      return mode === 'register' ? 'Signing up...' : 'Signing in...'
     }
 
     if (isPlatformSupported) {
       return mode === 'register'
-        ? 'S\'inscrire avec Face ID / Touch ID'
-        : 'Se connecter avec Face ID / Touch ID'
+        ? 'Sign up with Face ID / Touch ID'
+        : 'Sign in with Face ID / Touch ID'
     }
 
     return mode === 'register'
-      ? 'S\'inscrire avec clé de sécurité'
-      : 'Se connecter avec clé de sécurité'
+      ? 'Sign up with security key'
+      : 'Sign in with security key'
   }
 
   return (
@@ -129,9 +129,9 @@ export function WebAuthButton({ mode, username, onSuccess, onError }: WebAuthBut
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.5 }}
         >
-          <p className="text-red-300 font-medium">WebAuthn n&apos;est pas supporté sur cet appareil</p>
+          <p className="text-red-300 font-medium">WebAuthn is not supported on this device</p>
           <p className="text-xs mt-1 text-red-400">
-            Utilisez un navigateur moderne (Chrome, Firefox, Safari)
+            Use a modern browser (Chrome, Firefox, Safari)
           </p>
         </motion.div>
       )}
@@ -145,10 +145,10 @@ export function WebAuthButton({ mode, username, onSuccess, onError }: WebAuthBut
         >
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-3 h-3 bg-amber-400 rounded-full animate-pulse"></div>
-            <p className="text-amber-300 font-medium">Authentification sans mot de passe disponible</p>
+            <p className="text-amber-300 font-medium">Passwordless authentication available</p>
           </div>
           <p className="text-xs text-amber-400">
-            Utilisez Face ID, Touch ID ou clé de sécurité physique
+            Use Face ID, Touch ID or a physical security key
           </p>
         </motion.div>
       )}

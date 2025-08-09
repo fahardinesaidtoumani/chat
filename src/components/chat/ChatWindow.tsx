@@ -347,7 +347,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                   <button
                     onClick={onNavButtonClick}
                     className="p-2 bg-blue-100 hover:bg-blue-200 rounded-full transition-colors mr-1"
-                    aria-label="Ouvrir la navigation"
+                    aria-label="Open navigation"
                   >
                     <Bars3Icon className="w-5 h-5 text-blue-600" />
                   </button>
@@ -366,7 +366,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                   ) : (
                     currentConversation?.name?.[0]?.toUpperCase() || 'C'
                   )}
-                  {/* Point de statut en ligne */}
+                  {/* Online status dot */}
                   {otherParticipant && (
                     <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${otherParticipant.isOnline ? 'bg-green-500' : 'bg-red-400'
                       }`}></div>
@@ -380,7 +380,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                       currentConversation?.name || 'Conversation'
                     )}
                   </h2>
-                  {/* Indicateur de frappe dans l'en-tête */}
+                  {/* Typing indicator in header */}
                   {otherTypingUserIds.length > 0 && (
                     <div className="flex items-center space-x-1 mt-1">
                       <div className="flex space-x-1">
@@ -388,18 +388,18 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                         <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
                         <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                       </div>
-                      <span className="text-xs text-blue-600">écrit...</span>
+                      <span className="text-xs text-blue-600">typing...</span>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Boutons d'action dans le header */}
-              {/* Debug temporaire - Affichage forcé pour voir le problème */}
+              {/* Action buttons in header */}
+              {/* Temporary debug - Always visible for debug */}
               <div className="flex items-center space-x-2">
 
 
-                {/* Bouton d'appel vocal - Toujours visible pour debug */}
+                {/* Voice call button - Always visible for debug */}
                 <motion.button
                   onClick={handleStartCall}
                   disabled={isCallActive || (!otherParticipant || currentConversation?.type !== 'DIRECT')}
@@ -415,16 +415,16 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                   whileTap={otherParticipant && currentConversation?.type === 'DIRECT' && !isCallActive && (otherParticipant.isOnline || otherParticipant.isOnline === undefined) ? { scale: 0.95 } : {}}
                   title={
                     !otherParticipant
-                      ? 'Pas d\'autre participant'
+                      ? 'No other participant'
                       : currentConversation?.type !== 'DIRECT'
-                        ? 'Pas une conversation directe'
+                        ? 'Not a direct conversation'
                         : isCallActive
-                          ? 'Appel en cours'
+                          ? 'Call in progress'
                           : otherParticipant.isOnline === false
-                            ? 'Utilisateur hors ligne'
+                            ? 'User offline'
                             : otherParticipant.isOnline === undefined
-                              ? 'Vérification du statut...'
-                              : 'Démarrer un appel vocal'
+                              ? 'Checking status...'
+                              : 'Start a voice call'
                   }
                 >
                   <PhoneIcon className="w-5 h-5" />
@@ -434,7 +434,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                   className="p-2 rounded-full bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 transition-colors"
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  title="Appel vidéo"
+                  title="Video call"
                 >
                   <VideoCameraIcon className="w-5 h-5" />
                 </motion.button>
@@ -444,14 +444,14 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
         )}
       </AnimatePresence>
 
-      {/* Zone des messages - ajout de style pour fixer la hauteur pendant la saisie */}
+      {/* Messages area - add style to fix height while typing */}
       <div
         ref={messagesContainerRef}
         className="messages-container overflow-y-auto"
         style={{
           paddingTop: 'max(10px, env(safe-area-inset-top) )',
           paddingBottom: 'max(10px, env(safe-area-inset-bottom) )',
-          // Fixer la hauteur pendant la saisie pour éviter les sauts
+          // Fix height while typing to avoid jumps
           height: isUserTyping && scrollHeightBeforeTyping.current ?
             `${scrollHeightBeforeTyping.current}px` : 'auto'
         }}
@@ -459,13 +459,13 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
           const el = e.currentTarget;
           if (el.scrollTop === 0 && conversationMessages.length >= 15 && !isLoadingMore) {
             setIsLoadingMore(true);
-            // Sauvegarder la hauteur avant chargement
+            // Save height before loading
             const prevScrollHeight = el.scrollHeight;
             await useChatStore.getState().loadMoreMessages(conversationId);
-            // Attendre le prochain tick pour que le DOM soit mis à jour
+            // Wait for next tick for DOM update
             setTimeout(() => {
               if (messagesContainerRef.current) {
-                // Garder la position de scroll relative après ajout
+                // Keep scroll position relative after adding
                 const newScrollHeight = messagesContainerRef.current.scrollHeight;
                 messagesContainerRef.current.scrollTop = newScrollHeight - prevScrollHeight;
               }
@@ -475,7 +475,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
         }}
       >
         <div className="space-y-3 px-4">
-          {/* Loader de chargement infini en haut */}
+          {/* Infinite loader at top */}
           {isLoadingMore && (
             <div className="flex justify-center mb-2">
               <div className="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
@@ -502,12 +502,12 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
             ))}
           </AnimatePresence>
 
-          {/* Référence pour le scroll automatique */}
+          {/* Reference for auto scroll */}
           <div ref={messagesEndRef} />
         </div>
       </div>
 
-      {/* Zone de saisie simple - masquée quand la sidebar est visible sur mobile */}
+      {/* Simple input area - hidden when sidebar is visible on mobile */}
       <AnimatePresence>
         {!isSidebarVisible && !isViewingImage && (
           <motion.div
@@ -530,12 +530,12 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
             transition={{ duration: 0.2 }}
           >
             <div className="flex items-end space-x-3">
-              {/* Boutons d'attachement */}
+              {/* Attachment buttons */}
               <div className="flex space-x-1">
                 <button
                   className="p-2 bg-blue-50/70 text-blue-500 hover:text-blue-600 hover:bg-blue-100/80 rounded-full transition-colors shadow-sm"
                   onClick={() => setShowImageSelector(true)}
-                  title="Envoyer une image"
+                  title="Send an image"
                 >
                   <PhotoIcon className="w-6 h-6" />
                 </button>
@@ -543,13 +543,13 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                 <button
                   className="p-2 bg-purple-50/70 text-purple-500 hover:text-purple-600 hover:bg-purple-100/80 rounded-full transition-colors shadow-sm"
                   onClick={() => setShowVoiceRecorder(true)}
-                  title="Enregistrer un message vocal"
+                  title="Record a voice message"
                 >
                   <MicrophoneIcon className="w-6 h-6" />
                 </button>
               </div>
 
-              {/* Champ de saisie */}
+              {/* Input field */}
               <div className="flex-1 relative">
                 <input
                   ref={inputRef}
@@ -557,15 +557,16 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
                   value={message}
                   onChange={(e) => handleInputChange(e.target.value)}
                   onKeyPress={handleKeyPress}
-                  placeholder="Tapez votre message..."
+                  placeholder="Type your message..."
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none
                     bg-gray-800 text-white placeholder-gray-400 transition-colors
                     dark:bg-gray-800 dark:text-white dark:placeholder-gray-400 text-[1rem]"
-                  autoFocus
+
+                  autoComplete="off"
                 />
               </div>
 
-              {/* Bouton d'envoi */}
+              {/* Send button */}
               <motion.button
                 onClick={handleSendMessage}
                 disabled={!message.trim()}
@@ -583,14 +584,14 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
         )}
       </AnimatePresence>
 
-      {/* Sélecteur d'images */}
+      {/* Image selector */}
       <ImageSelector
         isVisible={showImageSelector && !isSidebarVisible && !isViewingImage}
         onImageSend={handleSendImage}
         onCancel={() => setShowImageSelector(false)}
       />
 
-      {/* Enregistreur vocal */}
+      {/* Voice recorder */}
       <VoiceRecorder
         isVisible={showVoiceRecorder}
         onSend={handleSendVoice}

@@ -124,15 +124,15 @@ const nextConfig = {
     ];
   },
 
-  // CONFIGURATION REWRITES SUPPRIMÉE - Le proxy s'occupe maintenant du routage
-  // async rewrites() {
-  //   return [
-  //     {
-  //       source: '/api/:path*',
-  //       destination: 'http://localhost:3011/:path*', // Port du serveur socket
-  //     },
-  //   ];
-  // },
+  async redirects() {
+    return [
+      {
+        source: '/en/:path*',
+        destination: '/',
+        permanent: false,
+      },
+    ];
+  },
 };
 
 module.exports = nextConfig;

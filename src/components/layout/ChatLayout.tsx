@@ -140,7 +140,7 @@ export function ChatLayout() {
                 onClick={() => setShowNewConversationModal(true)}
               >
                 <UserGroupIcon className="w-5 h-5" />
-                Nouvelle conversation
+                New conversation
               </button>
             </div>
           </motion.aside>
@@ -166,10 +166,10 @@ export function ChatLayout() {
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-gray-900 mb-2">
-                    Bienvenue dans Chat FhrCreate
+                    Welcome to Chat FhrCreate
                   </h2>
                   <p className="text-gray-600">
-                    Sélectionnez une conversation ou commencez une nouvelle discussion
+                    Select a conversation or start a new chat
                   </p>
                 </div>
                 <button
@@ -178,7 +178,7 @@ export function ChatLayout() {
                 >
                   {isMobile && <Bars3Icon className="w-5 h-5" />}
                   {!isMobile && <UserGroupIcon className="w-5 h-5" />}
-                  {isMobile ? 'Afficher les conversations' : 'Voir les conversations'}
+                  {isMobile ? 'Show conversations' : 'View conversations'}
                 </button>
               </div>
             </div>
