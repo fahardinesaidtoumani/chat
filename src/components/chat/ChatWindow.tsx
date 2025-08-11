@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback, useLayoutEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useChatStore } from '@/stores/chat'
 import { useAuthStore } from '@/stores/auth'
@@ -27,12 +27,16 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false)
   const [isViewingImage, setIsViewingImage] = useState(false)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [headerHeight, setHeaderHeight] = useState(0)
   // Ajout d'une référence pour stocker la hauteur de la zone des messages pendant la saisie
   const scrollHeightBeforeTyping = useRef<number | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const lastTailMessageIdRef = useRef<string | null>(null)
+  const wasLoadingMoreRef = useRef<boolean>(false)
 
   const { user } = useAuthStore()
   const { messages, typingUsers, conversations, updateAllUsersStatus } = useChatStore()
@@ -115,6 +119,21 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
     return () => clearTimeout(timer)
   }, [currentConversation, otherParticipant, user, updateAllUsersStatus])
 
+  // Mesurer dynamiquement la hauteur du header pour éviter que les messages ne passent dessous
+  useLayoutEffect(() => {
+    const updateHeaderHeight = () => {
+      if (headerRef.current && !isSidebarVisible && !isViewingImage) {
+        setHeaderHeight(headerRef.current.offsetHeight + 8) // léger offset pour respirer
+      } else {
+        setHeaderHeight(0)
+      }
+    }
+
+    updateHeaderHeight()
+    window.addEventListener('resize', updateHeaderHeight)
+    return () => window.removeEventListener('resize', updateHeaderHeight)
+  }, [isSidebarVisible, isViewingImage])
+
   // Vérifier si on est en bas de la conversation - AMÉLIORÉ
   const isAtBottom = useCallback(() => {
     if (!messagesContainerRef.current) return true;
@@ -159,40 +178,40 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
     }
   }, [isUserTyping, isAtBottom]);
 
-  // Scroll automatique uniquement quand on REÇOIT de nouveaux messages - CORRIGÉ
+  // Scroll automatique uniquement lors d'un VÉRITABLE nouveau message en bas (évite Safari qui saute après pagination)
   useEffect(() => {
-    if (conversationMessages.length > 0) {
-      const lastMessage = conversationMessages[conversationMessages.length - 1];
+    const hasMessages = conversationMessages.length > 0
+    const lastMessage = hasMessages ? conversationMessages[conversationMessages.length - 1] : null
 
-      // Scroll SEULEMENT si :
-      // 1. C'est un message d'un autre utilisateur  
-      // 2. C'est un message récent (moins de 3 secondes)
-      // 3. L'utilisateur était proche du bas
-      // 4. Ce n'est PAS un chargement de pagination (messages plus anciens)
-      const isRecentMessage = Date.now() - new Date(lastMessage.createdAt).getTime() < 3000;
-      const isFromOtherUser = lastMessage.senderId !== user?.id;
+    // Détecter transition fin de pagination pour ne rien faire côté scroll
+    const justFinishedPagination = wasLoadingMoreRef.current && !isLoadingMore
+    wasLoadingMoreRef.current = isLoadingMore
 
-      // Ne pas scroller si on charge des messages plus anciens (pagination)
-      if (!isLoadingMore && isFromOtherUser) {
-        // Si on est en bas et message récent, scroll doux
-        if (isRecentMessage && isAtBottom()) {
-          setTimeout(scrollToBottom, 100)
-        } else {
-          // Sinon forcer le scroll pour "faire remonter" le message reçu
-          setTimeout(() => scrollToBottom(true), 100)
-        }
+    if (!lastMessage) return
+
+    const tailChanged = lastTailMessageIdRef.current !== lastMessage.id
+    const isRecentMessage = Date.now() - new Date(lastMessage.createdAt).getTime() < 3000
+    const isFromOtherUser = lastMessage.senderId !== user?.id
+
+    // Mettre à jour le ref du dernier message de fin
+    lastTailMessageIdRef.current = lastMessage.id
+
+    // Conditions pour scroller: un nouveau message est ARRIVÉ en bas, il est récent, pas en pagination
+    if (tailChanged && !isLoadingMore && !justFinishedPagination && isFromOtherUser) {
+      if (isRecentMessage && isAtBottom()) {
+        setTimeout(scrollToBottom, 80)
       }
+      // Ne force plus le scroll sur messages non récents pour éviter les sauts indésirables (notamment Safari)
+    }
 
-      // Si la conversation est active, marquer immédiatement comme lus les messages non lus reçus
-      if (currentConversation) {
-        const unreadFromOthers = conversationMessages.filter((m) => m.senderId !== user?.id && !m.readAt)
-        if (unreadFromOthers.length > 0) {
-          // Emettre un read pour chacun (évite d'avoir un bulk pour l'instant)
-          unreadFromOthers.forEach((m) => markAsRead(m.id))
-        }
+    // Marquer comme lus les messages non lus reçus
+    if (currentConversation) {
+      const unreadFromOthers = conversationMessages.filter((m) => m.senderId !== user?.id && !m.readAt)
+      if (unreadFromOthers.length > 0) {
+        unreadFromOthers.forEach((m) => markAsRead(m.id))
       }
     }
-  }, [conversationMessages.length, user?.id, scrollToBottom, isLoadingMore]); // Ajout isLoadingMore pour éviter scroll pendant pagination
+  }, [conversationMessages, user?.id, scrollToBottom, isLoadingMore, isAtBottom, currentConversation, markAsRead])
 
   // Scroll lors du changement de conversation - FORCÉ
   useEffect(() => {
@@ -323,6 +342,7 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
       <AnimatePresence>
         {!isSidebarVisible && !isViewingImage && (
           <motion.div
+            ref={headerRef}
             className="fixed top-0 left-0 right-0 z-50 border-b border-gray-200/30 rounded-2xl backdrop-blur-lg bg-white/30 dark:bg-gray-900/30 shadow-lg"
             style={{
               top: 'max(4px, env(safe-area-inset-top))',
@@ -444,16 +464,34 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
         )}
       </AnimatePresence>
 
-      {/* Messages area - add style to fix height while typing */}
+      {/* Messages area - add style to fix height while typing */
+      }
       <div
         ref={messagesContainerRef}
         className="messages-container overflow-y-auto"
         style={{
-          paddingTop: 'max(10px, env(safe-area-inset-top) )',
+          paddingTop: `${headerHeight + 10}px`,
           paddingBottom: 'max(10px, env(safe-area-inset-bottom) )',
           // Fix height while typing to avoid jumps
           height: isUserTyping && scrollHeightBeforeTyping.current ?
             `${scrollHeightBeforeTyping.current}px` : 'auto'
+          ,
+          // Verrouillage du scroll et meilleure stabilité pendant chargement
+          pointerEvents: isLoadingMore ? 'none' : 'auto',
+          overscrollBehaviorY: 'contain',
+          scrollbarGutter: 'stable'
+        }}
+        onWheel={(e) => {
+          if (isLoadingMore) {
+            e.preventDefault()
+            e.stopPropagation()
+          }
+        }}
+        onTouchMove={(e) => {
+          if (isLoadingMore) {
+            e.preventDefault()
+            e.stopPropagation()
+          }
         }}
         onScroll={async (e) => {
           const el = e.currentTarget;
@@ -461,13 +499,14 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
             setIsLoadingMore(true);
             // Save height before loading
             const prevScrollHeight = el.scrollHeight;
+            const prevScrollTop = el.scrollTop;
             await useChatStore.getState().loadMoreMessages(conversationId);
             // Wait for next tick for DOM update
             setTimeout(() => {
               if (messagesContainerRef.current) {
                 // Keep scroll position relative after adding
                 const newScrollHeight = messagesContainerRef.current.scrollHeight;
-                messagesContainerRef.current.scrollTop = newScrollHeight - prevScrollHeight;
+                messagesContainerRef.current.scrollTop = (newScrollHeight - prevScrollHeight) + prevScrollTop;
               }
               setIsLoadingMore(false);
             }, 50);
@@ -477,8 +516,11 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
         <div className="space-y-3 px-4">
           {/* Infinite loader at top */}
           {isLoadingMore && (
-            <div className="flex justify-center mb-2">
-              <div className="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+            <div className="flex justify-center mb-2 sticky z-40" style={{ top: `${headerHeight + 8}px` }}>
+              <div className="flex items-center space-x-2 bg-white/70 dark:bg-gray-900/70 backdrop-blur-md px-3 py-1.5 rounded-full shadow-sm border border-gray-200/40">
+                <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                <span className="text-xs text-gray-600 dark:text-gray-300">Chargement des messages…</span>
+              </div>
             </div>
           )}
           <AnimatePresence>
