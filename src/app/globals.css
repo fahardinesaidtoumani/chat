@@ -2,46 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Variables CSS pour le thème - Mode sombre par défaut */
+/* Variables CSS pour le thème - Inspiré de Fluent Design (Windows) */
 :root {
-  /* Couleurs primaires adaptées pour le dark mode */
-  --primary-50: #1e1b4b;
-  --primary-100: #312e81;
-  --primary-500: #6366f1;
-  --primary-600: #4f46e5;
-  --primary-700: #4338ca;
-  --primary-900: #3730a3;
+  /* Couleurs de fond principales */
+  --bg-primary: #1f1f1f; /* Un gris très foncé, mais pas noir complet */
+  --bg-secondary: #2d2d2d; /* Un gris légèrement plus clair pour les panneaux */
+  --bg-tertiary: #3c3c3c; /* Pour les éléments survolés ou actifs */
 
-  /* Messages avec palette sombre */
-  --message-sent: bg-blue-500;
-  --message-received: bg-gray-800;
-  --message-read: bg-green-500;
-  --message-send: bg-yellow-500;
+  /* Couleurs de texte */
+  --text-primary: #f0f0f0; /* Blanc cassé pour le texte principal */
+  --text-secondary: #d0d0d0; /* Gris clair pour le texte secondaire */
+  --text-muted: #a0a0a0; /* Gris plus doux pour les métadonnées */
 
-  /* Statuts avec meilleur contraste */
-  --status-online: bg-green-500;
-  --status-away: bg-yellow-500;
-  --status-offline: bg-gray-500;
+  /* Couleur d'accentuation (Bleu) */
+  --accent-primary: #0078d4; /* Bleu standard de Windows */
+  --accent-primary-hover: #108ee9;
+  --accent-primary-active: #005a9e;
 
-  /* Variables pour l'effet verre liquide dark mode */
-  --glass-bg: rgba(30, 41, 59, 0.4);
-  --glass-bg-hover: rgba(30, 41, 59, 0.6);
-  --glass-border: rgba(148, 163, 184, 0.2);
-  --glass-shadow: rgba(0, 0, 0, 0.6);
-  --glass-backdrop: blur(25px);
-  --glass-gradient: linear-gradient(135deg, rgba(30, 41, 59, 0.3), rgba(15, 23, 42, 0.2));
+  /* Messages */
+  --message-sent-bg: var(--accent-primary);
+  --message-sent-text: #ffffff;
+  --message-received-bg: var(--bg-secondary);
+  --message-received-text: var(--text-primary);
 
-  /* Couleurs de texte pour dark mode */
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  /* Statuts */
+  --status-online: #28a745; /* Vert vif */
+  --status-away: #ffc107; /* Jaune */
+  --status-offline: #6c757d; /* Gris */
 
-  /* Couleurs de fond pour dark mode */
-  --bg-primary: #071638;
-  --bg-secondary: #1e293b;
-  --bg-tertiary: #334155;
+  /* Effet "Mica" (similaire à glass, mais plus subtil) */
+  --glass-bg: rgba(45, 45, 45, 0.7); /* Fond semi-transparent */
+  --glass-bg-hover: rgba(60, 60, 60, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.1); /* Bordure très subtile */
+  --glass-shadow: rgba(0, 0, 0, 0.3);
+  --glass-backdrop: blur(20px);
+  --glass-gradient: linear-gradient(135deg, rgba(45, 45, 45, 0.6), rgba(45, 45, 45, 0.3));
 
-  /* Variables pour les safe areas et viewport dynamique */
+  /* Variables pour les safe areas et viewport */
   --safe-area-inset-top: env(safe-area-inset-top);
   --safe-area-inset-bottom: env(safe-area-inset-bottom);
   --safe-area-inset-left: env(safe-area-inset-left);
@@ -59,7 +56,7 @@
   --chat-content-height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - var(--safe-area-inset-top) - var(--safe-area-inset-bottom));
 }
 
-/* Styles de base - Dark Mode */
+/* Styles de base - Thème Fluent Dark */
 html,
 body {
   height: 100%;
@@ -67,14 +64,9 @@ body {
   padding: 0;
   overflow-x: hidden;
   color: var(--text-primary);
-  /* Arrière-plan sophistiqué dark mode avec des nuances violettes et bleues */
-  background:
-    radial-gradient(circle at 20% 50%, rgba(67, 56, 202, 0.4) 0%, transparent 50%),
-    radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.3) 0%, transparent 50%),
-    radial-gradient(circle at 40% 80%, rgba(59, 130, 246, 0.3) 0%, transparent 50%),
-    linear-gradient(135deg, #0f172a 0%, #1e293b 30%, #334155 70%, #475569 100%);
+  /* Arrière-plan simple et propre */
+  background-color: var(--bg-primary);
   background-attachment: fixed;
-  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%;
 }
 
 #root {
@@ -264,595 +256,258 @@ body.image-viewer-active {
   }
 }
 
-/* Composants personnalisés */
+/* Composants personnalisés - Nettoyé et unifié */
 @layer components {
-
-  /* Messages et conversations */
+  /* Conteneur principal */
   .chat-container {
     height: 100vh;
     max-height: 100vh;
     width: 100%;
     overflow: hidden;
-    background: var(--glass-gradient);
-    backdrop-filter: var(--glass-backdrop);
+    background-color: var(--bg-primary);
     position: relative;
-    padding: 0;
-    margin: 0;
   }
 
-  .chat-container::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--glass-gradient);
-    backdrop-filter: var(--glass-backdrop);
-    z-index: -1;
-  }
-
+  /* Avatar et Statut */
   .avatar {
-    @apply w-10 h-10 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full flex items-center justify-center text-white font-semibold text-sm;
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 8px 32px var(--glass-shadow);
+    @apply w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center text-white font-semibold text-sm;
+    border: 2px solid var(--bg-secondary);
+  }
+  .avatar-large {
+    @apply w-12 h-12;
   }
 
   .status-indicator {
     @apply w-3 h-3 rounded-full border-2 border-white;
   }
+  .status-online { background-color: var(--status-online); }
+  .status-away { background-color: var(--status-away); }
+  .status-offline { background-color: var(--status-offline); }
 
-  .status-online {
-    @apply bg-green-500;
+  /* Éléments de liste (Conversations, Contacts) */
+  .conversation-item, .contact-item {
+    @apply p-3 rounded-lg transition-colors duration-200 ease-in-out;
+  }
+  .conversation-item:hover, .contact-item:hover {
+    background-color: var(--bg-tertiary);
   }
 
-  .status-away {
-    @apply bg-yellow-500;
-  }
-
-  .status-offline {
-    @apply bg-gray-400;
-  }
-
-  .conversation-item {
-    @apply p-3 rounded-xl transition-all border border-transparent;
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-backdrop);
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 8px 32px var(--glass-shadow);
-    margin-bottom: 8px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .conversation-item:hover {
-    background: var(--glass-bg-hover);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 40px var(--glass-shadow);
-  }
-
+  /* Conteneur de saisie */
   .input-container {
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
     z-index: 20;
-    background: rgba(30, 41, 59, 0.25);
-    backdrop-filter: blur(35px);
-    border: none;
-    border-top: 1px solid rgba(148, 163, 184, 0.2);
-    box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.3);
-    padding: 12px 16px;
-    border-top-left-radius: 24px;
-    border-top-right-radius: 24px;
-  }
-
-  .messages-container {
-    @apply flex-1 overflow-y-auto p-4 space-y-3;
-    /* Hauteur dynamique qui s'adapte au clavier et aux safe areas */
-    height: var(--chat-content-height);
-    max-height: var(--chat-content-height);
-    margin-top: 0;
-    padding-top: max(60px, var(--safe-area-inset-top));
-    padding-bottom: 20px;
-    padding-left: max(16px, var(--safe-area-inset-left));
-    padding-right: max(16px, var(--safe-area-inset-right));
-    scroll-behavior: smooth;
-    transition: all 0.3s ease-in-out;
-    /* Assurer que le scroll fonctionne uniquement dans ce conteneur */
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* Classe pour quand quelqu'un tape - plus d'espace pour l'indicateur */
-  .messages-container.typing-active {
-    padding-bottom: 50px;
-  }
-
-  /* Ajustement spécial quand le clavier est ouvert */
-  .messages-container.keyboard-open {
-    height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - 20px);
-    max-height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - 20px);
-  }
-
-  /* Classe spéciale pour quand la sidebar est visible */
-  .sidebar-visible .messages-container {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-}
-
-@layer components {
-  .message-bubble {
-    @apply px-4 py-2 rounded-2xl max-w-xs relative;
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 8px 32px var(--glass-shadow);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    font-size: 16px;
-    line-height: 1.5;
-    font-weight: 400;
-    max-width: 320px;
-  }
-
-  .message-bubble:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 12px 40px var(--glass-shadow);
-  }
-
-  .message-sent {
-    background: linear-gradient(135deg, rgba(99, 102, 241, 0.9), rgba(67, 56, 202, 0.95));
-    color: var(--text-primary);
-    margin-left: auto;
-    border-bottom-right-radius: 0.375rem;
-  }
-
-  .message-received {
     background: var(--glass-bg);
-    color: var(--text-primary);
-    border-bottom-left-radius: 0.375rem;
-  }
-
-  .typing-indicator {
-    @apply flex space-x-1;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--glass-border);
-    box-shadow: 0 8px 32px var(--glass-shadow);
-    border-radius: 18px;
-    border-bottom-left-radius: 6px;
+    backdrop-filter: var(--glass-backdrop);
+    border-top: 1px solid var(--glass-border);
+    box-shadow: 0 -8px 24px var(--glass-shadow);
     padding: 12px 16px;
-    margin-bottom: 8px;
-    max-width: 80px;
-    position: relative;
-    z-index: 15;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
   }
-
-  .typing-dot {
-    @apply w-2 h-2 bg-gray-400 rounded-full animate-bounce;
-    background: rgba(120, 119, 198, 0.6);
-  }
-
-  .typing-dot:nth-child(2) {
-    animation-delay: 0.1s;
-  }
-
-  .typing-dot:nth-child(3) {
-    animation-delay: 0.2s;
-  }
-
-  .status-indicator {
-    @apply w-3 h-3 rounded-full border-2 border-white;
-  }
-
-  .status-online {
-    @apply bg-green-500;
-  }
-
-  .status-away {
-    @apply bg-yellow-500;
-  }
-
-  .status-offline {
-    @apply bg-gray-400;
-  }
-
-  .chat-container {
-    @apply h-screen-mobile max-h-screen overflow-hidden;
-  }
-
-  .messages-container {
-    @apply flex-1 overflow-y-auto p-4 space-y-4;
-    /* Hauteur ajustée pour éviter les overlays avec marge maximale */
-    height: calc(100vh - 220px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    max-height: calc(100vh - 220px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    scrollbar-width: thin;
-    /* Padding bottom maximal pour zone de saisie TRÈS remontée */
-    padding-bottom: 220px;
-    /* Padding top pour éviter le header */
-    padding-top: 90px;
-    transition: all 0.3s ease-in-out;
-    /* Scroll fluide sur mobile */
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-  }
-
-  .messages-container.typing-active {
-    padding-bottom: 100px;
-  }
-
-  .input-container {
-    @apply border-t bg-white p-4 safe-area-bottom;
-    /* Position fixe intelligente avec gestion du clavier */
-    position: fixed;
-    bottom: max(20px, env(safe-area-inset-bottom));
-    /* Remonte par défaut */
-    left: 0;
-    right: 0;
-    z-index: 50;
-
-    /* Background et effet verre */
-    background: rgba(240, 244, 248, 0.25) !important;
-    backdrop-filter: blur(35px) !important;
-    border: none !important;
-    border-top: 1px solid rgba(226, 232, 240, 0.2) !important;
-    box-shadow: 0 -16px 48px rgba(120, 119, 198, 0.08) !important;
-    border-top-left-radius: 24px !important;
-    border-top-right-radius: 24px !important;
-
-    /* Padding avec safe areas */
-    padding: 16px;
-    padding-left: max(16px, var(--safe-area-inset-left));
-    padding-right: max(16px, var(--safe-area-inset-right));
-    padding-bottom: max(16px, var(--safe-area-inset-bottom));
-
-    /* Ajustement dynamique pour le clavier mobile */
-    transform: translateY(0);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  /* Quand le clavier est ouvert, ajuster la position */
   .input-container.keyboard-open {
     bottom: var(--keyboard-height);
-    transform: translateY(0);
   }
-
-  /* Style pour le champ de saisie à l'intérieur - Dark Mode */
   .input-container input,
   .input-container textarea {
-    background: rgba(30, 41, 59, 0.4);
-    backdrop-filter: blur(20px);
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 20px;
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
     padding: 12px 16px;
     color: var(--text-primary);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.2);
+    transition: background-color 0.2s, border-color 0.2s;
   }
-
   .input-container input:focus,
   .input-container textarea:focus {
-    background: rgba(30, 41, 59, 0.6);
-    border: 1px solid rgba(99, 102, 241, 0.5);
+    background-color: var(--bg-secondary);
+    border-color: var(--accent-primary);
     outline: none;
-    box-shadow: 0 4px 20px rgba(99, 102, 241, 0.25), inset 0 2px 8px rgba(0, 0, 0, 0.3);
   }
-
   .input-container input::placeholder,
   .input-container textarea::placeholder {
     color: var(--text-muted);
   }
 
-  .contact-item {
-    @apply flex items-center space-x-3 p-3 hover:bg-gray-50 cursor-pointer transition-colors;
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-backdrop);
-    border: 1px solid var(--glass-border);
-    border-radius: 12px;
+  /* Conteneur des messages */
+  .messages-container {
+    @apply flex-1 overflow-y-auto p-4 space-y-3;
+    height: var(--chat-content-height);
+    max-height: var(--chat-content-height);
+    padding-top: max(70px, var(--safe-area-inset-top));
+    padding-bottom: 20px;
+    padding-left: max(16px, var(--safe-area-inset-left));
+    padding-right: max(16px, var(--safe-area-inset-right));
+    scroll-behavior: smooth;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .messages-container.typing-active {
+    padding-bottom: 50px;
+  }
+  .messages-container.keyboard-open {
+    height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - 20px);
+    max-height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - 20px);
+  }
+
+  /* Bulles de message */
+  .message-bubble {
+    @apply px-4 py-2 rounded-xl max-w-xs relative;
+    border: 1px solid transparent;
+    font-size: 16px;
+    line-height: 1.5;
+    font-weight: 400;
+  }
+  .message-sent {
+    background-color: var(--message-sent-bg);
+    color: var(--message-sent-text);
+    margin-left: auto;
+    border-bottom-right-radius: 0.375rem;
+  }
+  .message-received {
+    background-color: var(--message-received-bg);
+    color: var(--message-received-text);
+    border-bottom-left-radius: 0.375rem;
+  }
+
+  /* Indicateur de saisie */
+  .typing-indicator {
+    @apply flex space-x-1;
+    background-color: var(--bg-secondary);
+    border-radius: 18px;
+    border-bottom-left-radius: 6px;
+    padding: 12px 16px;
     margin-bottom: 8px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    max-width: 80px;
   }
-
-  .contact-item:hover {
-    background: var(--glass-bg-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 8px 32px var(--glass-shadow);
+  .typing-dot {
+    @apply w-2 h-2 rounded-full animate-bounce;
+    background-color: var(--text-muted);
   }
-
-  .conversation-item {
-    @apply flex items-center space-x-3 p-4 hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100;
-    background: var(--glass-bg);
-    backdrop-filter: var(--glass-backdrop);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    margin-bottom: 12px;
-    box-shadow: 0 8px 32px var(--glass-shadow);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border-bottom: none;
-  }
-
-  .conversation-item:hover {
-    background: var(--glass-bg-hover);
-    transform: translateY(-2px);
-    box-shadow: 0 16px 48px var(--glass-shadow);
-  }
-
-  .avatar {
-    @apply w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-semibold;
-    backdrop-filter: blur(10px);
-    border: 2px solid var(--glass-border);
-    box-shadow: 0 8px 32px var(--glass-shadow);
-    position: relative;
-    overflow: hidden;
-  }
-
-  .avatar::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--glass-gradient);
-    border-radius: inherit;
-    z-index: -1;
-  }
-
-  .avatar-large {
-    @apply w-12 h-12 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white font-semibold text-lg;
-    backdrop-filter: blur(15px);
-    border: 2px solid var(--glass-border);
-    box-shadow: 0 12px 40px var(--glass-shadow);
-    position: relative;
-    overflow: hidden;
-  }
-
-  .avatar-large::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--glass-gradient);
-    border-radius: inherit;
-    z-index: -1;
-  }
+  .typing-dot:nth-child(2) { animation-delay: 0.1s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.2s; }
 }
 
 /* Animations personnalisées */
-@keyframes slideInUp {
-  from {
-    transform: translateY(100%);
-    opacity: 0;
-  }
+@keyframes slideInUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes slideInDown { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+@keyframes glassShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
+.slide-in-up { animation: slideInUp 0.3s ease-out; }
+.slide-in-down { animation: slideInDown 0.3s ease-out; }
+.fade-in { animation: fadeIn 0.2s ease-out; }
 
-@keyframes slideInDown {
-  from {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes pulse {
-
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes glassShimmer {
-  0% {
-    background-position: -200% 0;
-  }
-
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.slide-in-up {
-  animation: slideInUp 0.3s ease-out;
-}
-
-.slide-in-down {
-  animation: slideInDown 0.3s ease-out;
-}
-
-.fade-in {
-  animation: fadeIn 0.2s ease-out;
-}
-
-/* Classes utilitaires pour l'effet verre liquide */
+/* Classes utilitaires pour l'effet verre */
 .glass-panel {
   background: var(--glass-bg);
   backdrop-filter: var(--glass-backdrop);
   border: 1px solid var(--glass-border);
   box-shadow: 0 8px 32px var(--glass-shadow);
   border-radius: 16px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-
 .glass-panel:hover {
   background: var(--glass-bg-hover);
   transform: translateY(-2px);
   box-shadow: 0 16px 48px var(--glass-shadow);
 }
-
-/* En-tête/bannière liquide transparente */
 .glass-header {
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(30px);
-  border: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   position: sticky;
   top: 0;
   z-index: 10;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-
-.glass-header:hover {
-  background: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
-}
-
-/* Amélioration pour les barres de navigation */
 .glass-navbar {
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(40px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-
 .glass-shimmer {
   position: relative;
   overflow: hidden;
 }
-
 .glass-shimmer::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(255, 255, 255, 0.1),
-      transparent);
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
   background-size: 200% 100%;
   animation: glassShimmer 2s infinite;
   border-radius: inherit;
 }
 
-/* Responsive design mobile-first avec gestion intelligente des safe areas */
+/* Responsive design mobile-first */
 @media (max-width: 768px) {
-
-  /* Empêcher le scroll de la structure principale sur mobile */
-  html,
-  body {
-    height: 100vh;
+  html, body {
     height: var(--viewport-height);
-    max-height: 100vh;
     max-height: var(--viewport-height);
     overflow: hidden !important;
     position: fixed;
     width: 100vw;
     overscroll-behavior: none;
-    /* Empêcher le zoom lors du focus sur les inputs */
     -webkit-text-size-adjust: 100%;
-    /* Support pour le rafraîchissement par glissement */
     touch-action: pan-x pan-y;
   }
-
   #root {
-    height: 100vh;
     height: var(--viewport-height);
-    max-height: 100vh;
     max-height: var(--viewport-height);
     overflow: hidden;
   }
-
   .chat-container {
-    height: 100vh;
     height: var(--viewport-height);
-    max-height: 100vh;
     max-height: var(--viewport-height);
     overflow: hidden;
-    /* Assurer que le conteneur prend en compte les safe areas */
     padding-top: var(--safe-area-inset-top);
   }
-
   .message-bubble {
-    @apply max-w-[280px];
     font-size: 15px;
     line-height: 1.4;
+    max-width: 280px;
   }
-
-  /* S'assurer que seul le conteneur de messages peut défiler */
   .messages-container {
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
-    /* Hauteur ajustée pour mobile avec safe areas et marges plus généreuses */
     height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - var(--safe-area-inset-top) - 40px);
     max-height: calc(var(--visual-viewport-height) - var(--header-height) - var(--input-height) - var(--safe-area-inset-top) - 40px);
     overscroll-behavior: contain;
     touch-action: pan-y;
-    /* Padding avec safe areas et marges plus importantes */
-    padding-top: max(120px, var(--safe-area-inset-top) + 60px);
-    /* Plus d'espace pour éviter overlays header avec nouveau layout */
+    padding-top: max(80px, calc(var(--safe-area-inset-top) + 60px));
     padding-left: max(16px, var(--safe-area-inset-left));
     padding-right: max(16px, var(--safe-area-inset-right));
-    padding-bottom: 240px;
-    /* Espace maximal pour zone saisie TRÈS remontée */
+    padding-bottom: 120px; /* Moins d'espace excessif */
   }
-
-  /* Ajustement quand le clavier est ouvert */
   .messages-container.keyboard-open {
     height: calc(var(--visual-viewport-height) - 100px);
     max-height: calc(var(--visual-viewport-height) - 100px);
   }
-
-  /* Zone de saisie optimisée pour mobile - Dark Mode */
   .input-container {
-    background: rgba(30, 41, 59, 0.4) !important;
-    backdrop-filter: blur(25px) !important;
-    border-top: 1px solid rgba(148, 163, 184, 0.2) !important;
-    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.4) !important;
+    background: var(--glass-bg) !important;
+    backdrop-filter: var(--glass-backdrop) !important;
+    border-top: 1px solid var(--glass-border) !important;
+    box-shadow: 0 -10px 28px var(--glass-shadow) !important;
     padding: 16px !important;
     border-top-left-radius: 20px !important;
     border-top-right-radius: 20px !important;
-
-    /* Safe areas pour mobile */
     padding-left: max(16px, var(--safe-area-inset-left)) !important;
     padding-right: max(16px, var(--safe-area-inset-right)) !important;
     padding-bottom: max(16px, var(--safe-area-inset-bottom)) !important;
-
-    /* Position intelligente - remonte au maximum pour accessibilité optimale */
     position: fixed;
-    bottom: max(90px, env(safe-area-inset-bottom) + 50px);
-    /* Remonte de 90px + safe area pour éviter tous overlays navigateur */
+    bottom: 0;
     left: 0;
     right: 0;
     z-index: 50;
   }
-
-  /* Quand le clavier est ouvert sur mobile */
   .input-container.keyboard-open {
     position: absolute;
     bottom: 0;
     transform: translateY(0);
   }
-
-  /* Indicateur de saisie mobile */
   .typing-indicator {
     background: var(--glass-bg) !important;
     backdrop-filter: blur(20px) !important;
@@ -866,32 +521,25 @@ body.image-viewer-active {
     position: relative !important;
     z-index: 15 !important;
   }
-
   .typing-dot {
     background: rgba(120, 119, 198, 0.7) !important;
     width: 8px !important;
     height: 8px !important;
   }
-
-  /* Champ de saisie mobile */
   .input-container input,
   .input-container textarea {
-    background: rgba(240, 244, 248, 0.041) !important;
-    backdrop-filter: blur(15px) !important;
-    border: 1px solid rgba(120, 119, 198, 0.2) !important;
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--glass-border) !important;
     border-radius: 18px !important;
     padding: 14px 18px !important;
     font-size: 16px !important;
-    color: rgba(17, 24, 39, 1) !important;
+    color: var(--text-primary) !important;
   }
-
   .input-container input:focus,
   .input-container textarea:focus {
-    background: rgba(240, 244, 248, 0.4) !important;
-    border: 1px solid rgba(120, 119, 198, 0.4) !important;
-    box-shadow: 0 4px 20px rgba(120, 119, 198, 0.2) !important;
+    border-color: var(--accent-primary) !important;
+    background-color: var(--bg-tertiary) !important;
   }
-
   .mobile-nav-button {
     position: fixed;
     bottom: 20px;
@@ -908,44 +556,10 @@ body.image-viewer-active {
     align-items: center;
     justify-content: center;
     box-shadow: 0 8px 32px var(--glass-shadow);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
-
-  .mobile-nav-button:hover {
-    transform: translateY(-2px) scale(1.05);
-    box-shadow: 0 16px 48px var(--glass-shadow);
-  }
-
-  /* Amélioration des panneaux verre sur mobile */
-  .glass-panel {
+  .glass-panel, .conversation-item, .contact-item {
     border-radius: 12px;
     backdrop-filter: blur(15px);
-  }
-
-  .conversation-item,
-  .contact-item {
-    border-radius: 12px;
-    backdrop-filter: blur(15px);
-  }
-}
-
-/* Support mode sombre (préparation future) */
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Variables mode sombre - à implémenter */
-    --glass-bg: rgba(0, 0, 0, 0.25);
-    --glass-bg-hover: rgba(0, 0, 0, 0.35);
-    --glass-border: rgba(255, 255, 255, 0.15);
-    --glass-shadow: rgba(0, 0, 0, 0.4);
-  }
-
-  html,
-  body {
-    background:
-      radial-gradient(circle at 20% 50%, rgba(67, 56, 202, 0.4) 0%, transparent 50%),
-      radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.4) 0%, transparent 50%),
-      radial-gradient(circle at 40% 80%, rgba(59, 130, 246, 0.4) 0%, transparent 50%),
-      linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%);
   }
 }
 
