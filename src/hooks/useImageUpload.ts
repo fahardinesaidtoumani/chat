@@ -13,14 +13,15 @@ interface UploadResult {
     mimeType: string
 }
 
-export function useImageUpload() {
+export function useMediaUpload() {
     const [uploadState, setUploadState] = useState<UploadState>({
         isUploading: false,
         progress: 0,
         error: null
     })
 
-    const uploadImage = async (file: File): Promise<UploadResult | null> => {
+    // Accepte image ou vidéo
+    const uploadMedia = async (file: File): Promise<UploadResult | null> => {
         setUploadState({
             isUploading: true,
             progress: 0,
@@ -29,9 +30,19 @@ export function useImageUpload() {
 
         try {
             const formData = new FormData()
-            formData.append('image', file)
+            // Pour compatibilité backend, clé 'image' pour image, 'media' pour vidéo
+            let endpoint = ''
+            if (file.type.startsWith('image/')) {
+                formData.append('image', file)
+                endpoint = '/api/upload/image'
+            } else if (file.type.startsWith('video/')) {
+                formData.append('media', file)
+                endpoint = '/api/upload/video'
+            } else {
+                throw new Error('Type de fichier non supporté')
+            }
 
-            const response = await fetch('/api/upload/image', {
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 body: formData
             })
@@ -79,7 +90,7 @@ export function useImageUpload() {
 
     return {
         uploadState,
-        uploadImage,
+        uploadMedia,
         resetUploadState
     }
 }

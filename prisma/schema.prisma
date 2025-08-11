@@ -146,6 +146,11 @@ model Message {
   replyTo   Message? @relation("MessageReply", fields: [replyToId], references: [id])
   replies   Message[] @relation("MessageReply")
   
+
+  // Pour les médias (image, vidéo, audio, fichier)
+  mediaUrl   String?
+  mediaType  String?
+
   // Métadonnées
   metadata  Json?
 

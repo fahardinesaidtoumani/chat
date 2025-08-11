@@ -3,10 +3,14 @@
 import { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { PhotoIcon, XMarkIcon, PaperAirplaneIcon } from '@heroicons/react/24/outline'
-import { useImageUpload } from '@/hooks/useImageUpload'
+import { useMediaUpload } from '@/hooks/useImageUpload'
 
 interface ImageSelectorProps {
-    onImageSend: (imageUrl: string, metadata: { fileName: string; fileSize: number; mimeType: string }) => void
+    onImageSend: (
+        url: string,
+        metadata: { fileName: string; fileSize: number; mimeType: string },
+        type: 'IMAGE' | 'VIDEO'
+    ) => void
     onCancel: () => void
     isVisible: boolean
 }
@@ -15,22 +19,27 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
     const [selectedImage, setSelectedImage] = useState<File | null>(null)
     const [previewUrl, setPreviewUrl] = useState<string | null>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
-    const { uploadState, uploadImage, resetUploadState } = useImageUpload()
+    const { uploadState, uploadMedia, resetUploadState } = useMediaUpload()
 
     const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0]
         if (!file) return
 
-        // Vérifier que c'est une image
-        if (!file.type.startsWith('image/')) {
-            alert('Veuillez sélectionner un fichier image')
+        // Vérifier que c'est une image ou une vidéo
+        const isImage = file.type.startsWith('image/')
+        const isVideo = file.type.startsWith('video/')
+        if (!isImage && !isVideo) {
+            alert('Veuillez sélectionner un fichier image ou vidéo')
             return
         }
 
-        // Vérifier la taille (max 10MB)
-        const maxSize = 10 * 1024 * 1024
+        // Vérifier la taille (max 10MB pour image, 30MB pour vidéo)
+        const maxSize = isImage ? 10 * 1024 * 1024 : 30 * 1024 * 1024
         if (file.size > maxSize) {
-            alert('L\'image est trop volumineuse (max 10MB)')
+            alert(isImage
+                ? "L'image est trop volumineuse (max 10MB)"
+                : "La vidéo est trop volumineuse (max 30MB)"
+            )
             return
         }
 
@@ -47,14 +56,19 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
     const handleSendImage = async () => {
         if (!selectedImage) return
 
-        const result = await uploadImage(selectedImage)
+        const result = await uploadMedia(selectedImage)
 
         if (result) {
-            onImageSend(result.url, {
-                fileName: result.fileName,
-                fileSize: result.fileSize,
-                mimeType: result.mimeType
-            })
+            const kind: 'IMAGE' | 'VIDEO' = selectedImage.type.startsWith('video/') ? 'VIDEO' : 'IMAGE'
+            onImageSend(
+                result.url,
+                {
+                    fileName: result.fileName,
+                    fileSize: result.fileSize,
+                    mimeType: result.mimeType,
+                },
+                kind
+            )
             handleCancel()
         }
     }
@@ -111,7 +125,7 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
                                 <input
                                     ref={fileInputRef}
                                     type="file"
-                                    accept="image/*"
+                                    accept="image/*,video/*"
                                     onChange={handleFileSelect}
                                     className="hidden"
                                 />
@@ -121,11 +135,11 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
                                     className="w-full flex items-center justify-center space-x-2 p-4 border-2 border-dashed border-gray-300 hover:border-blue-400 rounded-lg transition-colors"
                                 >
                                     <PhotoIcon className="w-6 h-6 text-gray-400" />
-                                    <span className="text-gray-600">Sélectionner une image</span>
+                                    <span className="text-gray-600">Sélectionner une image ou une vidéo</span>
                                 </button>
 
                                 <p className="text-xs text-gray-500 text-center">
-                                    Formats supportés: JPG, PNG, GIF, WebP (max 10MB)
+                                    Formats supportés: JPG, PNG, GIF, WebP (max 10MB), MP4, WebM, MOV (max 30MB)
                                 </p>
                             </div>
                         ) : (
@@ -133,11 +147,19 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
                             <div className="space-y-3">
                                 {/* Prévisualisation */}
                                 <div className="relative">
-                                    <img
-                                        src={previewUrl!}
-                                        alt="Aperçu"
-                                        className="max-w-full max-h-32 object-cover rounded-lg border"
-                                    />
+                                    {selectedImage.type.startsWith('image/') ? (
+                                        <img
+                                            src={previewUrl!}
+                                            alt="Aperçu"
+                                            className="max-w-full max-h-32 object-cover rounded-lg border"
+                                        />
+                                    ) : (
+                                        <video
+                                            src={previewUrl!}
+                                            controls
+                                            className="max-w-full max-h-32 object-cover rounded-lg border"
+                                        />
+                                    )}
                                     <button
                                         onClick={() => {
                                             if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -181,7 +203,7 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
                                         onClick={() => fileInputRef.current?.click()}
                                         className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                                     >
-                                        Changer d'image
+                                        Changer de fichier
                                     </button>
                                     <button
                                         onClick={handleSendImage}

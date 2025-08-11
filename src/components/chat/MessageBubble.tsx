@@ -6,6 +6,7 @@ import type { Message } from '@/types'
 import { CheckIcon } from '@heroicons/react/24/outline'
 import { ImageViewer } from './ImageViewer'
 import { VoiceMessage } from './VoiceMessage'
+import { VideoViewer } from './VideoViewer'
 
 interface MessageBubbleProps {
   message: Message
@@ -33,6 +34,7 @@ export function MessageBubble({
   onVisibilityChange
 }: MessageBubbleProps) {
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false)
+  const [isVideoViewerOpen, setIsVideoViewerOpen] = useState(false)
   const messageRef = useRef<HTMLDivElement>(null)
   const [isVisible, setIsVisible] = useState(false)
   const observerRef = useRef<IntersectionObserver | null>(null)
@@ -80,6 +82,9 @@ export function MessageBubble({
     if (onImageViewerChange) {
       onImageViewerChange(isOpen)
     }
+  }
+  const toggleVideoViewer = (isOpen: boolean) => {
+    setIsVideoViewerOpen(isOpen)
   }
 
   const formatTime = (date: Date) => {
@@ -237,6 +242,53 @@ export function MessageBubble({
                   </div>
                 )}
               </div>
+            ) : message.type === 'VIDEO' ? (
+              <div className="space-y-2">
+                {/* Miniature vidéo avec bouton play */}
+                <div
+                  className="relative cursor-pointer group overflow-hidden rounded-lg shadow-md bg-black/70 flex items-center justify-center"
+                  style={{ width: '220px', height: '140px', minHeight: '80px' }}
+                  onClick={() => toggleVideoViewer(true)}
+                >
+                  <video
+                    src={`/api/stream/video?file=${encodeURIComponent((message.mediaUrl || message.content).split('/').pop() || '')}`}
+                    className="w-full h-full object-cover rounded-lg pointer-events-none"
+                    style={{ filter: 'brightness(0.7)' }}
+                    preload="metadata"
+                    muted
+                    poster={"/icons/chat-icon.svg"}
+                    onError={e => {
+                      e.currentTarget.style.display = 'none';
+                      const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                      if (fallback && fallback.style) fallback.style.display = 'flex';
+                    }}
+                  />
+                  {/* Overlay play */}
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="bg-black bg-opacity-50 rounded-full p-3">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-white opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-5.197-3.027A1 1 0 008 9.027v5.946a1 1 0 001.555.832l5.197-3.027a1 1 0 000-1.664z" />
+                      </svg>
+                    </div>
+                  </div>
+                  {/* Fallback si la vidéo ne se charge pas */}
+                  <div style={{ display: 'none' }} className="absolute inset-0 flex flex-col items-center justify-center bg-gray-800/80 text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 mb-2 text-white/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 21m5.25-4l.75 4m-7.5-8.5A7.5 7.5 0 1119 12.5 7.5 7.5 0 016.75 12.5zm0 0V9.75m0 2.75h2.75" />
+                    </svg>
+                    <span className="text-xs">Aperçu vidéo non disponible</span>
+                  </div>
+                </div>
+                {/* Nom du fichier si disponible */}
+                {message.metadata?.fileName && (
+                  <div className="text-xs text-gray-700 flex items-center space-x-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>{message.metadata.fileName}</span>
+                  </div>
+                )}
+              </div>
             ) : message.type === 'AUDIO' ? (
               <div className="audio-message-container w-full">
                 <VoiceMessage
@@ -290,6 +342,15 @@ export function MessageBubble({
             imageUrl={message.content}
             isOpen={isImageViewerOpen}
             onClose={() => toggleImageViewer(false)}
+            fileName={message.metadata?.fileName}
+          />
+        )}
+        {/* Visionneuse de vidéos */}
+        {message.type === 'VIDEO' && (
+          <VideoViewer
+            videoUrl={`/api/stream/video?file=${encodeURIComponent((message.mediaUrl || message.content).split('/').pop() || '')}`}
+            isOpen={isVideoViewerOpen}
+            onClose={() => toggleVideoViewer(false)}
             fileName={message.metadata?.fileName}
           />
         )}

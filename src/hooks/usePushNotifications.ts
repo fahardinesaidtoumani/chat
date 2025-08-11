@@ -295,7 +295,7 @@ export function usePushNotifications() {
                 console.log("[Push Debug] ✅ Service Worker prêt, création de l'abonnement...");
 
                 // Convertir la clé VAPID en Uint8Array
-                const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
+                const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey) as Uint8Array;
                 console.log("[Push Debug] 🔑 Clé VAPID convertie, longueur:", applicationServerKey.length);
 
                 try {
