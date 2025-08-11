@@ -75,7 +75,13 @@ export function handleConnection(
   })
 
   // Gestion des messages
-  socket.on('message:send', async (content: string, conversationId: string, replyToId?: string) => {
+  socket.on('message:send', async (
+    content: string,
+    conversationId: string,
+    replyToId?: string,
+    type?: 'TEXT' | 'IMAGE' | 'AUDIO' | 'VIDEO' | 'FILE' | 'SYSTEM',
+    metadata?: Record<string, unknown>
+  ) => {
     try {
       if (!socket.userId) {
         console.error('Tentative d\'envoi de message sans authentification')
@@ -103,14 +109,19 @@ export function handleConnection(
       }
 
       // Créer le message dans la base de données
+      // Préparer les données du message en fonction du type
+      const isMedia = type === 'IMAGE' || type === 'VIDEO' || type === 'AUDIO' || type === 'FILE'
       const message = await prisma.message.create({
         data: {
-          content,
+          content, // pour compatibilité, on conserve l'URL aussi dans content
           conversationId,
           senderId: socket.userId!,
-          type: 'TEXT',
+          type: (type ?? 'TEXT') as any,
           replyToId,
-          status: 'SENT'
+          status: 'SENT',
+          mediaUrl: isMedia ? content : null,
+          mediaType: isMedia && typeof metadata === 'object' && metadata && 'mimeType' in metadata ? (metadata as any).mimeType as string : null,
+          metadata: metadata as any,
         },
         include: {
           sender: {

@@ -231,8 +231,8 @@ export function ChatWindow({ conversationId, showNavButton = false, onNavButtonC
   }, [message, conversationId, sendMessage, setMessage, setIsTyping, handleStopTyping]);
 
   // Envoyer une image - CORRIGÉ
-  const handleSendImage = useCallback((imageUrl: string, metadata: { fileName: string; fileSize: number; mimeType: string }) => {
-    sendMessage(imageUrl, conversationId, undefined, 'IMAGE', metadata);
+  const handleSendImage = useCallback((mediaUrl: string, metadata: { fileName: string; fileSize: number; mimeType: string }, kind: 'IMAGE' | 'VIDEO') => {
+    sendMessage(mediaUrl, conversationId, undefined, kind, metadata);
 
     // UN SEUL scroll après envoi d'image
     setTimeout(scrollToBottom, 100);

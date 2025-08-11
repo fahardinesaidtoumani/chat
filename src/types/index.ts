@@ -64,6 +64,9 @@ export interface Message {
   metadata?: MessageMetadata;
   createdAt: Date;
   updatedAt: Date;
+  // Ajout pour support média
+  mediaUrl?: string;
+  mediaType?: string;
 }
 
 export type MessageType = 'TEXT' | 'IMAGE' | 'FILE' | 'AUDIO' | 'VIDEO' | 'SYSTEM';

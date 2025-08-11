@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Créer le message dans la base de données
+        const isMedia = ['IMAGE', 'VIDEO', 'AUDIO', 'FILE'].includes(type)
         const message = await prisma.message.create({
             data: {
                 content,
@@ -50,18 +51,20 @@ export async function POST(request: NextRequest) {
                 senderId,
                 type,
                 metadata,
-                status: 'SENT'
+                status: 'SENT',
+                mediaUrl: isMedia ? content : null,
+                mediaType: isMedia && metadata?.mimeType ? metadata.mimeType : null,
             },
-                        include: {
-              sender: {
-                select: {
-                  id: true,
-                  username: true,
-                  displayName: true,
-                  shortId: true,
-                  avatar: true,
+            include: {
+                sender: {
+                    select: {
+                        id: true,
+                        username: true,
+                        displayName: true,
+                        shortId: true,
+                        avatar: true,
+                    }
                 }
-              }
             }
         });
 
