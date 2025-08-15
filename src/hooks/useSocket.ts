@@ -6,177 +6,229 @@ import { useChatStore } from '@/stores/chat'
 
 type SocketIOClient = Socket<ServerToClientEvents, ClientToServerEvents>
 
-export function useSocket() {
-  const socketRef = useRef<SocketIOClient | null>(null)
-  const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null)
-  const [isConnected, setIsConnected] = useState(false)
-  const [isNetworkOnline, setIsNetworkOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true)
-  const { user, isAuthenticated } = useAuthStore()
-  const { addMessage, setTyping, setUserOnline, loadConversations, markAsRead: markAsReadInStore, activeConversation } = useChatStore()
+// ===== Singleton socket et gestion d'état partagée =====
+let socketInstance: SocketIOClient | null = null
+let heartbeatInterval: ReturnType<typeof setInterval> | null = null
+let visibilityTimeout: ReturnType<typeof setTimeout> | null = null
+let listenersInitialized = false
 
-  // Fonction pour envoyer un heartbeat
-  const sendHeartbeat = useCallback(() => {
-    if (socketRef.current?.connected) {
-      socketRef.current.emit('heartbeat')
+let connectedState = false
+const connectedSubscribers = new Set<(v: boolean) => void>()
+const notifyConnected = (v: boolean) => {
+  connectedState = v
+  connectedSubscribers.forEach((cb) => cb(v))
+}
+
+const SOCKET_URL = process.env.NODE_ENV === 'production'
+  ? 'https://chatv2.fsaidtoumani.live'
+  : 'https://chatv2.fsaidtoumani.live'
+
+function startHeartbeatImpl() {
+  if (heartbeatInterval) clearInterval(heartbeatInterval)
+  heartbeatInterval = setInterval(() => {
+    if (socketInstance?.connected) {
+      socketInstance.emit('heartbeat')
     }
-  }, [])
+  }, 30000)
+}
 
-  // Démarrer le système de heartbeat
-  const startHeartbeat = useCallback(() => {
-    if (heartbeatIntervalRef.current) {
-      clearInterval(heartbeatIntervalRef.current)
-    }
+function stopHeartbeatImpl() {
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval)
+    heartbeatInterval = null
+  }
+}
 
-    // Envoyer un heartbeat toutes les 30 secondes
-    heartbeatIntervalRef.current = setInterval(sendHeartbeat, 30000)
-  }, [sendHeartbeat])
+function ensureVisibilityHandlers() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return
 
-  // Arrêter le système de heartbeat
-  const stopHeartbeat = useCallback(() => {
-    if (heartbeatIntervalRef.current) {
-      clearInterval(heartbeatIntervalRef.current)
-      heartbeatIntervalRef.current = null
-    }
-  }, [])
-
-  // Surveillance de l'état de la connexion réseau
-  useEffect(() => {
-    const handleOnline = () => setIsNetworkOnline(true)
-    const handleOffline = () => setIsNetworkOnline(false)
-
-    // Surveillance de l'activité de l'utilisateur pour maintenir le statut en ligne
-    const handleUserActivity = () => {
-      sendHeartbeat()
-    }
-
-    // Événements pour détecter l'activité de l'utilisateur
-    const activityEvents = ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'click']
-
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-
-    // Ajouter les écouteurs d'activité utilisateur
-    activityEvents.forEach(event => {
-      document.addEventListener(event, handleUserActivity, { passive: true })
-    })
-
-    return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-
-      // Retirer les écouteurs d'activité utilisateur
-      activityEvents.forEach(event => {
-        document.removeEventListener(event, handleUserActivity)
-      })
-    }
-  }, [sendHeartbeat])
-
-  // Tentative de reconnexion en cas de changement d'état réseau
-  useEffect(() => {
-    if (isNetworkOnline && !isConnected && socketRef.current) {
-      socketRef.current.connect()
-    }
-  }, [isNetworkOnline, isConnected])
-
-  useEffect(() => {
-    if (!isAuthenticated || !user) {
-      if (socketRef.current) {
-        socketRef.current.disconnect()
-        socketRef.current = null
-        setIsConnected(false)
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (visibilityTimeout) clearTimeout(visibilityTimeout)
+      // Déconnexion différée après 5 minutes d'inactivité d'onglet
+      visibilityTimeout = setTimeout(() => {
+        if (socketInstance?.connected) {
+          socketInstance.disconnect()
+        }
+      }, 1 * 60 * 1000)
+    } else {
+      if (visibilityTimeout) {
+        clearTimeout(visibilityTimeout)
+        visibilityTimeout = null
       }
-      return
+      // Reconnecter si réseau OK
+      if (navigator.onLine) {
+        try {
+          socketInstance?.connect()
+        } catch { }
+      }
     }
+  }
 
-    // Créer la connexion Socket.io
-    const SOCKET_URL = process.env.NODE_ENV === 'production'
-      ? 'https://chatv2.fsaidtoumani.live'
-      : 'https://chatv2.fsaidtoumani.live' // Utiliser le tunnel même en développement
+  const onBeforeUnload = () => {
+    try { socketInstance?.disconnect() } catch { }
+  }
 
-    const socket: SocketIOClient = io(SOCKET_URL, {
-      path: '/socket.io',
-      transports: ['websocket', 'polling'],
-      autoConnect: true,
-      forceNew: true,
-    })
+  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('pagehide', onBeforeUnload)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+}
 
-    socketRef.current = socket
+function ensureNetworkHandlers() {
+  if (typeof window === 'undefined') return
+  const onOnline = () => {
+    try { socketInstance?.connect() } catch { }
+  }
+  const onOffline = () => {
+    try { socketInstance?.disconnect() } catch { }
+  }
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
+}
 
-    // Événements de connexion
+function initSocketOnce(userId: string) {
+  if (socketInstance) return socketInstance
+
+  const socket: SocketIOClient = io(SOCKET_URL, {
+    path: '/socket.io',
+    transports: ['websocket', 'polling'],
+    autoConnect: true,
+    forceNew: false, // important pour éviter des doubles connexions par onglet
+  })
+
+  socketInstance = socket
+
+  // Abonnements uniques (éviter doublons entre composants)
+  if (!listenersInitialized) {
+    listenersInitialized = true
+
+    const chatStore = useChatStore.getState()
+
     socket.on('connect', () => {
-      setIsConnected(true)
-      console.log('Connecté au serveur Socket.io')
-
-      // S'authentifier
-      socket.emit('auth:connect', user.id)
-
-      // Démarrer le système de heartbeat
-      startHeartbeat()
+      notifyConnected(true)
+      // Authentifier côté serveur
+      socket.emit('auth:connect', userId)
+      startHeartbeatImpl()
+      // Envoyer un premier heartbeat
+      socket.emit('heartbeat')
+      // Logs détaillés
+      try {
+        // eslint-disable-next-line no-console
+        console.log('[Socket][client] connect:', { id: socket.id, userId })
+      } catch { }
+      // Si l'onglet est caché, on programmera une déconnexion différée
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (visibilityTimeout) clearTimeout(visibilityTimeout)
+        visibilityTimeout = setTimeout(() => {
+          if (socketInstance?.connected) socketInstance.disconnect()
+        }, 5 * 60 * 1000)
+      }
     })
 
     socket.on('disconnect', () => {
-      setIsConnected(false)
-      console.log('Déconnecté du serveur Socket.io')
-
-      // Arrêter le système de heartbeat
-      stopHeartbeat()
+      notifyConnected(false)
+      stopHeartbeatImpl()
+      try {
+        // eslint-disable-next-line no-console
+        console.log('[Socket][client] disconnect')
+      } catch { }
     })
 
-    // Événements de messages
-    socket.on('message:new', (message) => {
-      addMessage(message)
+    // Diagnostics de reconnexion / erreurs
+    socket.io.on('reconnect_attempt', (attempt) => {
+      try { console.log('[Socket][client] reconnect_attempt', attempt) } catch { }
+    })
+    socket.io.on('reconnect', (attempt) => {
+      try { console.log('[Socket][client] reconnect', attempt) } catch { }
+    })
+    socket.io.on('reconnect_error', (err) => {
+      try { console.log('[Socket][client] reconnect_error', err?.message || err) } catch { }
+    })
+    socket.io.on('reconnect_failed', () => {
+      try { console.log('[Socket][client] reconnect_failed') } catch { }
+    })
+    socket.on('connect_error', (err) => {
+      try { console.log('[Socket][client] connect_error', err?.message || err) } catch { }
+    })
 
-      // Si la conversation est active et que le message vient d'un autre utilisateur,
-      // marquer immédiatement comme lu (temps réel)
-      if (user && activeConversation === message.conversationId && message.senderId !== user.id) {
-        // Mettre à jour le store localement pour feedback instantané
-        markAsReadInStore(message.id)
-        // Émettre l'évènement socket pour prévenir l'expéditeur
+    // Messages
+    socket.on('message:new', (message) => {
+      try { console.log('[Socket][client] message:new', { id: message.id, conversationId: message.conversationId }) } catch { }
+      chatStore.addMessage(message)
+      const auth = useAuthStore.getState()
+      const activeConv = useChatStore.getState().activeConversation
+      if (auth.user && activeConv === message.conversationId && message.senderId !== auth.user.id) {
+        chatStore.markAsRead(message.id)
         socket.emit('message:read', message.id)
       }
     })
 
-    socket.on('message:read', (messageId, readAt) => {
-      // Mettre à jour le statut du message dans le store
-      markAsReadInStore(messageId)
+    socket.on('message:read', (messageId) => {
+      try { console.log('[Socket][client] message:read', { messageId }) } catch { }
+      chatStore.markAsRead(messageId)
     })
 
-    // Événements de frappe
-    socket.on('typing:start', (userId, conversationId) => {
-      setTyping(userId, conversationId, true)
+    // Frappe
+    socket.on('typing:start', (userIdFrom, conversationId) => {
+      try { console.log('[Socket][client] typing:start', { userIdFrom, conversationId }) } catch { }
+      chatStore.setTyping(userIdFrom, conversationId, true)
+    })
+    socket.on('typing:stop', (userIdFrom, conversationId) => {
+      try { console.log('[Socket][client] typing:stop', { userIdFrom, conversationId }) } catch { }
+      chatStore.setTyping(userIdFrom, conversationId, false)
     })
 
-    socket.on('typing:stop', (userId, conversationId) => {
-      setTyping(userId, conversationId, false)
-    })
+    // Statuts
+    socket.on('user:online', (uid) => chatStore.setUserOnline(uid, true))
+    socket.on('user:offline', (uid) => chatStore.setUserOnline(uid, false))
 
-    // Événements de statut utilisateur
-    socket.on('user:online', (userId) => {
-      setUserOnline(userId, true)
-    })
-
-    socket.on('user:offline', (userId) => {
-      setUserOnline(userId, false)
-    })
-
-    // Événement de mise à jour d'avatar
+    // Avatar mis à jour
     socket.on('user:avatar-updated', (data) => {
-      console.log('Avatar mis à jour pour:', data.userId)
-      // TODO: Mettre à jour l'avatar dans le store des conversations
-      // Pour l'instant, on peut forcer un rechargement des conversations
-      if (user) {
-        loadConversations(user.id)
+      const auth = useAuthStore.getState()
+      if (auth.user) {
+        useChatStore.getState().loadConversations(auth.user.id)
       }
     })
 
-    // Nettoyage
+    ensureVisibilityHandlers()
+    ensureNetworkHandlers()
+  }
+
+  return socketInstance
+}
+
+export function useSocket() {
+  const [isConnected, setIsConnected] = useState<boolean>(connectedState)
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true)
+  const { user, isAuthenticated } = useAuthStore()
+
+  // S'abonner aux changements de connexion partagés
+  useEffect(() => {
+    const sub = (v: boolean) => setIsConnected(v)
+    connectedSubscribers.add(sub)
+    return () => { connectedSubscribers.delete(sub) }
+  }, [])
+
+  // Gérer le réseau (état local pour l'UI)
+  useEffect(() => {
+    const onOnline = () => setIsNetworkOnline(true)
+    const onOffline = () => setIsNetworkOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
     return () => {
-      stopHeartbeat()
-      socket.disconnect()
-      socketRef.current = null
-      setIsConnected(false)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
     }
-  }, [isAuthenticated, user, addMessage, setTyping, setUserOnline, startHeartbeat, stopHeartbeat, loadConversations])
+  }, [])
+
+  // Init/cleanup en fonction de l'authentification
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      try { socketInstance?.disconnect() } catch { }
+      return
+    }
+    initSocketOnce(user.id)
+  }, [isAuthenticated, user?.id])
 
   // Fonctions utilitaires
   const sendMessage = (
@@ -186,43 +238,43 @@ export function useSocket() {
     type: 'TEXT' | 'IMAGE' | 'AUDIO' | 'VIDEO' = 'TEXT',
     metadata?: any
   ) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit('message:send', content, conversationId, replyToId, type, metadata)
+    if (socketInstance?.connected) {
+      socketInstance.emit('message:send', content, conversationId, replyToId, type, metadata)
     }
   }
 
   const markAsRead = (messageId: string) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit('message:read', messageId)
+    if (socketInstance?.connected) {
+      socketInstance.emit('message:read', messageId)
     }
   }
 
   const startTyping = (conversationId: string) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit('typing:start', conversationId)
+    if (socketInstance?.connected) {
+      socketInstance.emit('typing:start', conversationId)
     }
   }
 
   const stopTyping = (conversationId: string) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit('typing:stop', conversationId)
+    if (socketInstance?.connected) {
+      socketInstance.emit('typing:stop', conversationId)
     }
   }
 
   const joinConversation = (conversationId: string) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit('conversation:join', conversationId)
+    if (socketInstance?.connected) {
+      socketInstance.emit('conversation:join', conversationId)
     }
   }
 
   const leaveConversation = (conversationId: string) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit('conversation:leave', conversationId)
+    if (socketInstance?.connected) {
+      socketInstance.emit('conversation:leave', conversationId)
     }
   }
 
   return {
-    socket: socketRef.current,
+    socket: socketInstance,
     isConnected: isConnected && isNetworkOnline,
     isNetworkOnline,
     isSocketConnected: isConnected,
