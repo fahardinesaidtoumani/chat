@@ -38,11 +38,19 @@ const server = http.createServer((req, res) => {
 // Support WebSocket amélioré
 server.on('upgrade', (req, socket, head) => {
     console.log('[Proxy] WebSocket upgrade demandé pour:', req.url);
-    
+
     if (req.url.startsWith('/socket.io')) {
-        console.log('[Proxy] Redirection WebSocket vers ws://localhost:3011');
+        console.log('[Proxy] Redirection WebSocket Socket.io -> ws://localhost:3011');
         proxy.ws(req, socket, head, {
             target: 'ws://localhost:3011',
+            changeOrigin: true,
+            timeout: 30000
+        });
+    } else if (req.url.startsWith('/_next/webpack-hmr')) {
+        // HMR de Next.js en développement
+        console.log('[Proxy] Redirection WebSocket HMR Next -> ws://localhost:3010');
+        proxy.ws(req, socket, head, {
+            target: 'ws://localhost:3010',
             changeOrigin: true,
             timeout: 30000
         });

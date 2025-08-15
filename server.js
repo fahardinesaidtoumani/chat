@@ -103,7 +103,7 @@ app.prepare().then(() => {
 
   // Gestionnaire des connexions Socket.io
   io.on('connection', (socket) => {
-    console.log(`Nouvelle connexion Socket.io: ${socket.id}`)
+    console.log(`[Socket][server] connection: ${socket.id}`)
 
     // Authentification
     socket.on('auth:connect', async (userId) => {
@@ -122,7 +122,7 @@ app.prepare().then(() => {
         await updateUserStatus(userId, true)
 
         socket.broadcast.emit('user:online', userId)
-        console.log(`Utilisateur ${userId} connecté`)
+        console.log(`[Socket][server] user connected: ${userId} (socket ${socket.id})`)
       }
     })
 
@@ -132,6 +132,7 @@ app.prepare().then(() => {
         const userData = connectedUsers.get(socket.userId)
         userData.lastActivity = Date.now()
         userData.isOnline = true
+        // console.log(`[Socket][server] heartbeat from ${socket.userId}`)
       }
     })
 
@@ -140,6 +141,7 @@ app.prepare().then(() => {
       if (!socket.userId) return
 
       try {
+        console.log('[Socket][server] message:send', { from: socket.userId, conversationId, type })
         const message = await prisma.message.create({
           data: {
             content,
@@ -174,7 +176,7 @@ app.prepare().then(() => {
         await pushNotifications.sendMessageNotification(message, connectedUsers)
 
       } catch (error) {
-        console.error("Erreur lors de l'envoi du message:", error)
+        console.error("[Socket][server] message:send error:", error)
         // Optionnel: émettre un événement d'erreur au client
         socket.emit('message:error', "Impossible d'envoyer le message")
       }
@@ -183,22 +185,26 @@ app.prepare().then(() => {
     // Indicateurs de frappe
     socket.on('typing:start', (conversationId) => {
       if (!socket.userId) return
+      // console.log('[Socket][server] typing:start', { userId: socket.userId, conversationId })
       socket.to(`conversation:${conversationId}`).emit('typing:start', socket.userId, conversationId)
     })
 
     socket.on('typing:stop', (conversationId) => {
       if (!socket.userId) return
+      // console.log('[Socket][server] typing:stop', { userId: socket.userId, conversationId })
       socket.to(`conversation:${conversationId}`).emit('typing:stop', socket.userId, conversationId)
     })
 
     // Conversations
     socket.on('conversation:join', (conversationId) => {
       if (!socket.userId) return
+      console.log('[Socket][server] conversation:join', { userId: socket.userId, conversationId })
       socket.join(`conversation:${conversationId}`)
     })
 
     socket.on('conversation:leave', (conversationId) => {
       if (!socket.userId) return
+      console.log('[Socket][server] conversation:leave', { userId: socket.userId, conversationId })
       socket.leave(`conversation:${conversationId}`)
     })
 
@@ -206,6 +212,7 @@ app.prepare().then(() => {
     socket.on('message:read', (messageId) => {
       if (!socket.userId) return
       // TODO: Mettre à jour la base de données
+      // console.log('[Socket][server] message:read', { by: socket.userId, messageId })
       socket.broadcast.emit('message:read', messageId, new Date())
     })
 
@@ -336,7 +343,7 @@ app.prepare().then(() => {
         await updateUserStatus(socket.userId, false)
 
         socket.broadcast.emit('user:offline', socket.userId, new Date())
-        console.log(`Utilisateur ${socket.userId} déconnecté`)
+        console.log(`[Socket][server] user disconnected: ${socket.userId} (socket ${socket.id})`)
       }
     })
   })
