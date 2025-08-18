@@ -142,7 +142,7 @@ export function MessageBubble({
         animate={isVisible ? "visible" : "hidden"}
         exit="exit"
         variants={messageVariants}
-        className={`flex items-center space-x-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}
+        className={`flex items-end space-x-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}
         onAnimationComplete={() => {
           if (onAnimationComplete && isVisible) onAnimationComplete()
         }}
@@ -153,7 +153,7 @@ export function MessageBubble({
             <img
               src={message.sender.avatar}
               alt="Avatar"
-              className="w-10 h-10 rounded-full object-cover border-2 border-white/20"
+              className="w-10 h-10 rounded-full object-cover border-2 border-white/20 shadow-lg"
             />
           ) : (
             <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-400 to-purple-500 text-white font-medium shadow-md">
@@ -163,8 +163,8 @@ export function MessageBubble({
         )}
         {!isOwn && !showAvatar && <div className="w-10"></div>}
 
-        {/* Bulle de message */}
-        <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-center'}`}>
+        {/* Bulle de message modernisée */}
+        <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
           {/* Nom de l'expéditeur (pour les messages des autres) */}
           {!isOwn && showAvatar && (
             <span className="text-xs text-gray-700 mb-1 px-2">
@@ -172,31 +172,38 @@ export function MessageBubble({
             </span>
           )}
 
-          {/* Contenu du message */}
+          {/* Contenu du message modernisé */}
           <div
-            className={`message-bubble ${isOwn ? 'bg-blue-500 text-white' : 'glass text-gray-100'} 
-              ${isLoading ? 'animate-pulse bg-opacity-70' : ''}`}
+            className={`relative group message-bubble transition-all duration-200 ${isOwn ? 'bg-blue-500 text-white' : 'bg-white/10 text-gray-100 backdrop-blur-md border border-white/10'} 
+              ${isLoading ? 'animate-pulse bg-opacity-70' : ''} shadow-xl hover:scale-[1.025] hover:shadow-2xl`}
             style={{
-              background: isOwn
-                ? '#3B82F6'
-                : 'rgba(255,255,255,0.10)',
-              color: isOwn ? '#FFFFFF' : '#F3F4F6',
-              backdropFilter: isOwn ? undefined : 'blur(16px) saturate(180%)',
-              WebkitBackdropFilter: isOwn ? undefined : 'blur(16px) saturate(180%)',
-              border: isOwn ? 'none' : '1.5px solid rgba(255,255,255,0.10)',
-              boxShadow: '0 2px 12px 2px rgba(31,41,55,0.18), 0 1.5px 8px 0 rgba(0,0,0,0.10)',
-              borderRadius: '1rem',
-              position: 'relative',
-              overflow: 'hidden',
+              borderRadius: isOwn ? '1.2rem 1.2rem 0.4rem 1.2rem' : '1.2rem 1.2rem 1.2rem 0.4rem',
               minWidth: '40px',
               maxWidth: '90vw',
-              padding: '0.45rem 0.85rem',
-              marginBottom: '1px',
-              fontSize: '0.97rem',
-              lineHeight: '1.35',
-              transition: 'box-shadow 0.2s',
+              padding: '0.55rem 1.1rem',
+              marginBottom: '2px',
+              fontSize: '1.01rem',
+              lineHeight: '1.45',
+              position: 'relative',
+              overflow: 'visible',
+              boxShadow: isOwn
+                ? '0 2px 12px 2px rgba(59,130,246,0.10), 0 1.5px 8px 0 rgba(0,0,0,0.10)'
+                : '0 2px 12px 2px rgba(31,41,55,0.13), 0 1.5px 8px 0 rgba(0,0,0,0.10)',
+              transition: 'box-shadow 0.2s, transform 0.2s',
             }}
           >
+            {/* Flèche de bulle moderne */}
+            <span
+              className={`absolute ${isOwn ? 'right-[-10px] bottom-2' : 'left-[-10px] bottom-2'} w-4 h-4`}
+              style={{ pointerEvents: 'none' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d={isOwn
+                  ? 'M16 16L0 16C8 16 16 8 16 16Z'
+                  : 'M0 16L16 16C8 16 0 8 0 16Z'}
+                  fill={isOwn ? '#3B82F6' : 'rgba(255,255,255,0.10)'} />
+              </svg>
+            </span>
             {/* Message de réponse (si applicable) */}
             {message.replyTo && (
               <div className="border-l-2 border-blue-200/60 pl-3 mb-2 text-sm opacity-80 bg-white/10 rounded-md py-1">
@@ -207,7 +214,7 @@ export function MessageBubble({
               </div>
             )}
 
-            {/* Contenu principal */}
+            {/* Contenu principal modernisé */}
             {message.type === 'IMAGE' ? (
               <div className="space-y-2">
                 {/* Image avec aperçu */}
@@ -304,7 +311,8 @@ export function MessageBubble({
                 )}
               </div>
             ) : (
-              <p className={`whitespace-pre-wrap break-words ${isOwn ? 'text-white' : 'text-gray-100'} drop-shadow-[0_1px_2px_rgba(255,255,255,0.10)]`}>
+              <p className={`whitespace-pre-wrap break-words ${isOwn ? 'text-white' : 'text-gray-100'} drop-shadow-[0_1px_2px_rgba(255,255,255,0.10)] text-base leading-relaxed selection:bg-blue-200/60 selection:text-blue-900`}
+                style={{ wordBreak: 'break-word', letterSpacing: '0.01em', fontWeight: 400, padding: '0.1rem 0' }}>
                 {message.content}
               </p>
             )}
@@ -321,11 +329,11 @@ export function MessageBubble({
             )}
           </div>
 
-          {/* Timestamp et statut */}
+          {/* Timestamp et statut modernisés */}
           {showTimestamp && (
-            <div className={`flex items-center space-x-1 mt-1 px-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''
-              }`}>
-              <span className="text-xs text-gray-700">
+            <div className={`flex items-center gap-1 mt-1 px-2 ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}
+              style={{ opacity: 0.85, fontSize: '0.80rem', color: isOwn ? '#dbeafe' : '#e0e7ef' }}>
+              <span className="text-xs">
                 {formatTime(message.createdAt)}
               </span>
               {isOwn && getStatusIcon()}

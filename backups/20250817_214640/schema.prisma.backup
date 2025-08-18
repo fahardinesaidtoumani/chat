@@ -1,0 +1,199 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Modèle utilisateur avec WebAuthn
+model User {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Informations utilisateur
+  username     String  @unique
+  displayName  String?
+  shortId      String  @unique // ID court pour faciliter l'ajout
+  avatar       String? // URL de l'avatar utilisateur
+  
+  // WebAuthn credentials
+  credentials WebAuthnCredential[]
+  
+  // Statut en ligne
+  isOnline     Boolean   @default(false)
+  lastSeen     DateTime  @default(now())
+  
+  // Relations
+  sentMessages     Message[] @relation("MessageSender")
+  receivedMessages Message[] @relation("MessageReceiver")
+  
+  // Contacts (relations many-to-many)
+  contacts         Contact[] @relation("UserContacts")
+  contactOf        Contact[] @relation("ContactUser")
+  
+  // Conversations
+  conversationParticipants ConversationParticipant[]
+  
+  // Notifications push
+  pushSubscriptions PushSubscription[]
+
+  @@map("users")
+}
+
+// Modèle pour les credentials WebAuthn
+model WebAuthnCredential {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  credentialID     String @unique
+  credentialPublicKey Bytes
+  counter          Int
+  credentialDeviceType String
+  credentialBackedUp Boolean
+  transports       String // JSON string pour stocker l'array
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("webauthn_credentials")
+}
+
+// Modèle de contact
+model Contact {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User   @relation("UserContacts", fields: [userId], references: [id], onDelete: Cascade)
+  
+  contactId String
+  contact   User   @relation("ContactUser", fields: [contactId], references: [id], onDelete: Cascade)
+  
+  // Métadonnées du contact
+  nickname  String?
+  isFavorite Boolean @default(false)
+  isBlocked  Boolean @default(false)
+
+  @@unique([userId, contactId])
+  @@map("contacts")
+}
+
+// Modèle de conversation
+model Conversation {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  type      ConversationType @default(DIRECT)
+  name      String?
+  
+  // Relations
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@map("conversations")
+}
+
+// Participants d'une conversation
+model ConversationParticipant {
+  id        String   @id @default(cuid())
+  joinedAt  DateTime @default(now())
+
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Statut de lecture
+  lastReadAt DateTime?
+
+  @@unique([conversationId, userId])
+  @@map("conversation_participants")
+}
+
+// Modèle de message
+model Message {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  content   String
+  type      MessageType @default(TEXT)
+  
+  // Relations
+  senderId String
+  sender   User   @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  
+  receiverId String?
+  receiver   User?  @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: SetNull)
+  
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  // Statut du message
+  status    MessageStatus @default(SENT)
+  readAt    DateTime?
+  
+  // Message de réponse (pour les citations)
+  replyToId String?
+  replyTo   Message? @relation("MessageReply", fields: [replyToId], references: [id])
+  replies   Message[] @relation("MessageReply")
+  
+
+  // Pour les médias (image, vidéo, audio, fichier)
+  mediaUrl   String?
+  mediaType  String?
+
+  // Métadonnées
+  metadata  Json?
+
+  @@map("messages")
+}
+
+// Modèle pour les abonnements push
+model PushSubscription {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  endpoint String
+  p256dh   String
+  auth     String
+  
+  isActive Boolean @default(true)
+
+  @@unique([userId, endpoint])
+  @@map("push_subscriptions")
+}
+
+// Enums
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  AUDIO
+  VIDEO
+  SYSTEM
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}

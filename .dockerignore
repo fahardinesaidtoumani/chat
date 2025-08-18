@@ -37,3 +37,8 @@ pnpm-debug.log*
 # OS specific
 .DS_Store
 Thumbs.db
+
+# Routes de test qui causent des problèmes au build
+src/app/api/notifications/test/
+src/app/api/notifications/test-simple/
+src/app/test-notifications/

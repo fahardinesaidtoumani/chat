@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  chat-v2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3010:3010"
+    environment:
+      - NODE_ENV=production
+      - PORT=3010
+      - DATABASE_URL=file:./prisma/dev.db
+      - WEBAUTHN_ORIGIN=http://localhost:3010
+      - WEBAUTHN_RP_ID=localhost
+      - WEBAUTHN_RP_NAME=Chat FhrCreate Dev
+    volumes:
+      # Montage de la base de données SQLite pour persister les données
+      - ./prisma/dev.db:/app/prisma/dev.db
+      # Montage des logs
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:3010/api/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Service de développement avec hot reload
+  chat-v2-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3011:3010"
+    environment:
+      - NODE_ENV=development
+      - PORT=3010
+      - DATABASE_URL=file:./prisma/dev.db
+      - WEBAUTHN_RP_ID=localhost
+      - WEBAUTHN_RP_NAME=Chat FhrCreate Dev
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+      - ./prisma/dev.db:/app/prisma/dev.db
+    restart: unless-stopped
+    profiles:
+      - dev

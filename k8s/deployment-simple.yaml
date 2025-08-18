@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-v2
+  namespace: chat-v2
+  labels:
+    app: chat-v2
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: chat-v2
+  template:
+    metadata:
+      labels:
+        app: chat-v2
+    spec:
+      imagePullSecrets:
+      - name: mon-secret-dockerhub
+      containers:
+      - name: chat-v2
+        image: fsaidtoumani/chatv2:v1.0.7
+        ports:
+        - containerPort: 3010
+        env:
+        - name: NODE_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: chat-v2-config
+              key: NODE_ENV
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: chat-v2-config
+              key: PORT
+        - name: WEBAUTHN_RP_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: chat-v2-config
+              key: WEBAUTHN_RP_NAME
+        - name: WEBAUTHN_ORIGIN
+          valueFrom:
+            configMapKeyRef:
+              name: chat-v2-config
+              key: WEBAUTHN_ORIGIN
+        - name: WEBAUTHN_RP_ID
+          valueFrom:
+            configMapKeyRef:
+              name: chat-v2-config
+              key: WEBAUTHN_RP_ID
+        - name: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+          valueFrom:
+            configMapKeyRef:
+              name: chat-v2-config
+              key: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: chat-v2-secrets
+              key: DATABASE_URL
+        - name: NEXTAUTH_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: chat-v2-secrets
+              key: NEXTAUTH_SECRET
+        - name: VAPID_PUBLIC_KEY
+          valueFrom:
+            secretKeyRef:
+              name: chat-v2-secrets
+              key: VAPID_PUBLIC_KEY
+        - name: VAPID_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: chat-v2-secrets
+              key: VAPID_PRIVATE_KEY
+        - name: VAPID_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: chat-v2-secrets
+              key: VAPID_EMAIL
+        - name: VAPID_SUBJECT
+          valueFrom:
+            secretKeyRef:
+              name: chat-v2-secrets
+              key: VAPID_SUBJECT
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3010
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 1
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 3010
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 1
+          failureThreshold: 3

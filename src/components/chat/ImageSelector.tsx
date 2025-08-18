@@ -34,7 +34,7 @@ export function ImageSelector({ onImageSend, onCancel, isVisible }: ImageSelecto
         }
 
         // Vérifier la taille (max 10MB pour image, 30MB pour vidéo)
-        const maxSize = isImage ? 10 * 1024 * 1024 : 30 * 1024 * 1024
+        const maxSize = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
         if (file.size > maxSize) {
             alert(isImage
                 ? "L'image est trop volumineuse (max 10MB)"

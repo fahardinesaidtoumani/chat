@@ -25,6 +25,16 @@ const OFFLINE_TIMEOUT = 120000 // 2 minutes
 // Fonction pour mettre à jour le statut d'un utilisateur
 async function updateUserStatus(userId, isOnline) {
   try {
+    // Vérifier d'abord si l'utilisateur existe
+    const user = await prisma.user.findUnique({
+      where: { id: userId }
+    })
+
+    if (!user) {
+      console.log(`Utilisateur ${userId} non trouvé dans la base de données, impossible de mettre à jour le statut`)
+      return
+    }
+
     await prisma.user.update({
       where: { id: userId },
       data: {

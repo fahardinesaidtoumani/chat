@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Vérifier la taille (max 30MB)
-        const maxSize = 30 * 1024 * 1024 // 30MB
+        const maxSize = 100 * 1024 * 1024 // 30MB
         if (file.size > maxSize) {
             return NextResponse.json({ error: 'La vidéo est trop volumineuse (max 30MB)' }, { status: 400 })
         }
