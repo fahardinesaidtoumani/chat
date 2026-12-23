@@ -3,9 +3,10 @@ const { parse } = require('url')
 const next = require('next')
 const { Server } = require('socket.io')
 const { PrismaClient } = require('@prisma/client')
+const { getSessionUserIdFromCookieHeader } = require('./src/lib/session')
 
-// Charger les variables d'environnement depuis .env.local
-require('dotenv').config({ path: '.env.local' })
+// Charger les variables d'environnement Next.js et Prisma
+require('dotenv').config({ path: ['.env.local', '.env'] })
 
 // Importer le service de notifications push
 const pushNotifications = require('./src/lib/push-notifications-server.js')
@@ -19,8 +20,26 @@ const prisma = new PrismaClient()
 
 // Map pour tracker les utilisateurs connectés et leur dernière activité
 const connectedUsers = new Map()
+const activeCalls = new Map()
 const HEARTBEAT_INTERVAL = 30000 // 30 secondes
 const OFFLINE_TIMEOUT = 120000 // 2 minutes
+
+async function isConversationParticipant(conversationId, userId) {
+  if (typeof conversationId !== 'string' || !conversationId) return false
+  const participant = await prisma.conversationParticipant.findUnique({
+    where: { conversationId_userId: { conversationId, userId } },
+    select: { id: true }
+  })
+  return Boolean(participant)
+}
+
+function getCallRecipient(callId, userId) {
+  const call = activeCalls.get(callId)
+  if (!call) return null
+  if (call.callerId === userId) return call.recipientId
+  if (call.recipientId === userId) return call.callerId
+  return null
+}
 
 // Fonction pour mettre à jour le statut d'un utilisateur
 async function updateUserStatus(userId, isOnline) {
@@ -89,12 +108,7 @@ app.prepare().then(() => {
   // Initialiser Socket.io
   const io = new Server(httpServer, {
     cors: {
-      origin: [
-        'http://localhost:3010',
-        'http://localhost',
-        'http://localhost:8080',
-        'https://chatv2.fsaidtoumani.live'
-      ],
+      origin: process.env.WEBAUTHN_ORIGIN || 'http://localhost:3010',
       methods: ["GET", "POST"],
       credentials: true
     },
@@ -104,59 +118,65 @@ app.prepare().then(() => {
     pingTimeout: 60000, // Timeout plus long pour les appels
     pingInterval: 25000, // Interval plus court pour la réactivité
     upgradeTimeout: 10000, // Timeout pour l'upgrade WebSocket
-    maxHttpBufferSize: 1e8, // Buffer plus grand pour les données WebRTC
-    allowRequest: (req, callback) => {
-      // Autoriser toutes les requêtes pour le développement
-      callback(null, true);
+    maxHttpBufferSize: 1e8 // Buffer plus grand pour les données WebRTC
+  })
+
+  io.use(async (socket, next) => {
+    try {
+      const userId = getSessionUserIdFromCookieHeader(socket.request.headers.cookie)
+      if (!userId) return next(new Error('Authentification requise'))
+
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true }
+      })
+      if (!user) return next(new Error('Session invalide'))
+
+      socket.data.userId = user.id
+      next()
+    } catch (error) {
+      next(error)
     }
   })
 
   // Gestionnaire des connexions Socket.io
   io.on('connection', (socket) => {
-    console.log(`[Socket][server] connection: ${socket.id}`)
+    const userId = socket.data.userId
+    console.log(`[Socket][server] authenticated connection: ${socket.id}`)
 
-    // Authentification
-    socket.on('auth:connect', async (userId) => {
-      if (userId) {
-        socket.userId = userId
-        socket.join(`user:${userId}`)
-
-        // Ajouter l'utilisateur à la map des connectés
-        connectedUsers.set(userId, {
-          socket,
-          lastActivity: Date.now(),
-          isOnline: true
-        })
-
-        // Mettre à jour le statut dans la base de données
-        await updateUserStatus(userId, true)
-
-        socket.broadcast.emit('user:online', userId)
-        console.log(`[Socket][server] user connected: ${userId} (socket ${socket.id})`)
-      }
+    socket.join(`user:${userId}`)
+    connectedUsers.set(userId, {
+      socket,
+      lastActivity: Date.now(),
+      isOnline: true
     })
+    updateUserStatus(userId, true)
+    socket.broadcast.emit('user:online', userId)
+    console.log(`[Socket][server] user connected: ${userId} (socket ${socket.id})`)
 
     // Heartbeat pour maintenir la connexion active
     socket.on('heartbeat', () => {
-      if (socket.userId && connectedUsers.has(socket.userId)) {
-        const userData = connectedUsers.get(socket.userId)
+      if (connectedUsers.has(userId)) {
+        const userData = connectedUsers.get(userId)
         userData.lastActivity = Date.now()
         userData.isOnline = true
-        // console.log(`[Socket][server] heartbeat from ${socket.userId}`)
       }
     })
 
     // Messages
     socket.on('message:send', async (content, conversationId, replyToId, type = 'TEXT', metadata = null) => {
-      if (!socket.userId) return
-
       try {
-        console.log('[Socket][server] message:send', { from: socket.userId, conversationId, type })
+        if (!await isConversationParticipant(conversationId, userId)) {
+          socket.emit('message:error', 'Conversation non autorisée')
+          return
+        }
+
+        console.log('[Socket][server] message:send', { from: userId, conversationId, type })
         const message = await prisma.message.create({
           data: {
             content,
             conversationId,
-            senderId: socket.userId,
+            senderId: userId,
             type: type,
             replyToId,
             metadata: metadata,
@@ -193,149 +213,178 @@ app.prepare().then(() => {
     })
 
     // Indicateurs de frappe
-    socket.on('typing:start', (conversationId) => {
-      if (!socket.userId) return
-      // console.log('[Socket][server] typing:start', { userId: socket.userId, conversationId })
-      socket.to(`conversation:${conversationId}`).emit('typing:start', socket.userId, conversationId)
+    socket.on('typing:start', async (conversationId) => {
+      if (await isConversationParticipant(conversationId, userId)) {
+        socket.to(`conversation:${conversationId}`).emit('typing:start', userId, conversationId)
+      }
     })
 
-    socket.on('typing:stop', (conversationId) => {
-      if (!socket.userId) return
-      // console.log('[Socket][server] typing:stop', { userId: socket.userId, conversationId })
-      socket.to(`conversation:${conversationId}`).emit('typing:stop', socket.userId, conversationId)
+    socket.on('typing:stop', async (conversationId) => {
+      if (await isConversationParticipant(conversationId, userId)) {
+        socket.to(`conversation:${conversationId}`).emit('typing:stop', userId, conversationId)
+      }
     })
 
     // Conversations
-    socket.on('conversation:join', (conversationId) => {
-      if (!socket.userId) return
-      console.log('[Socket][server] conversation:join', { userId: socket.userId, conversationId })
+    socket.on('conversation:join', async (conversationId) => {
+      if (!await isConversationParticipant(conversationId, userId)) return
+      console.log('[Socket][server] conversation:join', { userId, conversationId })
       socket.join(`conversation:${conversationId}`)
     })
 
     socket.on('conversation:leave', (conversationId) => {
-      if (!socket.userId) return
-      console.log('[Socket][server] conversation:leave', { userId: socket.userId, conversationId })
       socket.leave(`conversation:${conversationId}`)
     })
 
     // Lecture des messages
-    socket.on('message:read', (messageId) => {
-      if (!socket.userId) return
-      // TODO: Mettre à jour la base de données
-      // console.log('[Socket][server] message:read', { by: socket.userId, messageId })
-      socket.broadcast.emit('message:read', messageId, new Date())
+    socket.on('message:read', async (messageId) => {
+      const message = await prisma.message.findFirst({
+        where: {
+          id: messageId,
+          senderId: { not: userId },
+          conversation: { participants: { some: { userId } } }
+        },
+        select: { id: true, conversationId: true, senderId: true }
+      })
+      if (!message) return
+
+      const readAt = new Date()
+      await prisma.message.update({
+        where: { id: message.id },
+        data: { status: 'READ', readAt }
+      })
+      await prisma.conversationParticipant.updateMany({
+        where: { conversationId: message.conversationId, userId },
+        data: { lastReadAt: readAt }
+      })
+      io.to(`conversation:${message.conversationId}`).emit('message:read', messageId, readAt)
+      io.to(`user:${message.senderId}`).emit('message:read', messageId, readAt)
     })
 
     // ===== GESTION DES APPELS VOCAUX =====
 
     // Initiation d'un appel
-    socket.on('call:initiate', (callData) => {
-      if (!socket.userId) return
+    socket.on('call:initiate', async (callData) => {
+      if (
+        !callData ||
+        typeof callData.callId !== 'string' ||
+        typeof callData.conversationId !== 'string' ||
+        typeof callData.to?.id !== 'string' ||
+        activeCalls.has(callData.callId)
+      ) return
 
-      console.log(`[Socket] Appel initié par ${socket.userId} vers ${callData.to.id}`)
+      let conversation
+      try {
+        conversation = await prisma.conversation.findFirst({
+          where: {
+            id: callData.conversationId,
+            participants: { some: { userId } }
+          },
+          include: {
+            participants: {
+              include: {
+                user: {
+                  select: { id: true, username: true, displayName: true, avatar: true }
+                }
+              }
+            }
+          }
+        })
+      } catch (error) {
+        console.error('[Socket] Échec de la validation de la conversation d’appel:', error)
+        return
+      }
+      const caller = conversation?.participants.find(participant => participant.userId === userId)?.user
+      const recipient = conversation?.participants.find(participant => participant.userId === callData.to.id)?.user
+      if (!caller || !recipient || recipient.id === userId) return
 
-      // Envoyer l'appel au destinataire
-      socket.to(`user:${callData.to.id}`).emit('call:initiate', callData)
-
-      // Confirmer à l'appelant que l'appel a été initié
+      activeCalls.set(callData.callId, {
+        callerId: userId,
+        recipientId: recipient.id,
+        conversationId: conversation.id
+      })
+      io.to(`user:${recipient.id}`).emit('call:initiate', {
+        ...callData,
+        from: caller,
+        to: recipient
+      })
       socket.emit('call:initiated', {
         callId: callData.callId,
         status: 'calling',
-        recipient: callData.to
+        recipient
       })
     })
 
     // Acceptation d'un appel
     socket.on('call:accept', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Appel ${data.callId} accepté par ${socket.userId}`)
-
-      // Informer l'appelant que l'appel est accepté
-      socket.broadcast.emit('call:accept', data)
+      const call = activeCalls.get(data?.callId)
+      if (!call || call.recipientId !== userId) return
+      socket.to(`user:${call.callerId}`).emit('call:accept', { ...data, from: userId })
     })
 
     // Rejet d'un appel
     socket.on('call:reject', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Appel ${data.callId} rejeté par ${socket.userId}`)
-
-      // Informer l'appelant que l'appel est rejeté
-      socket.broadcast.emit('call:reject', data)
+      const call = activeCalls.get(data?.callId)
+      if (!call || call.recipientId !== userId) return
+      socket.to(`user:${call.callerId}`).emit('call:reject', { ...data, from: userId })
+      activeCalls.delete(data.callId)
     })
 
     // Offre WebRTC
     socket.on('call:offer', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Offre WebRTC pour l'appel ${data.callId}`)
-
-      // Transférer l'offre au destinataire
-      socket.to(`user:${data.to}`).emit('call:offer', data)
+      const recipientId = getCallRecipient(data?.callId, userId)
+      const call = activeCalls.get(data?.callId)
+      if (!recipientId || !call || data.to !== recipientId || data.conversationId !== call.conversationId) return
+      socket.to(`user:${recipientId}`).emit('call:offer', { ...data, from: userId })
     })
 
     // Réponse WebRTC
     socket.on('call:answer', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Réponse WebRTC pour l'appel ${data.callId}`)
-
-      // Transférer la réponse à l'appelant
-      socket.to(`user:${data.to}`).emit('call:answer', data)
+      const recipientId = getCallRecipient(data?.callId, userId)
+      const call = activeCalls.get(data?.callId)
+      if (!recipientId || !call || data.to !== recipientId || data.conversationId !== call.conversationId) return
+      socket.to(`user:${recipientId}`).emit('call:answer', { ...data, from: userId })
     })
 
     // Candidats ICE
     socket.on('call:ice-candidate', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Candidat ICE pour l'appel ${data.callId}`)
-
-      // Transférer le candidat à l'autre participant
-      socket.to(`user:${data.to}`).emit('call:ice-candidate', data)
+      const recipientId = getCallRecipient(data?.callId, userId)
+      const call = activeCalls.get(data?.callId)
+      if (!recipientId || !call || data.to !== recipientId || data.conversationId !== call.conversationId) return
+      socket.to(`user:${recipientId}`).emit('call:ice-candidate', { ...data, from: userId })
     })
 
     // Fin d'appel
     socket.on('call:end', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Fin d'appel ${data.callId} par ${socket.userId}`)
-
-      // Informer l'autre participant
-      socket.broadcast.emit('call:end', data)
+      const recipientId = getCallRecipient(data?.callId, userId)
+      if (!recipientId) return
+      socket.to(`user:${recipientId}`).emit('call:end', { ...data, from: userId })
+      activeCalls.delete(data.callId)
     })
 
     // Mute/démute
     socket.on('call:mute', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Mute toggle pour l'appel ${data.callId}: ${data.isMuted}`)
-
-      // Informer l'autre participant
-      socket.broadcast.emit('call:mute', data)
+      const recipientId = getCallRecipient(data?.callId, userId)
+      if (!recipientId) return
+      socket.to(`user:${recipientId}`).emit('call:mute', { ...data, from: userId })
     })
 
     // Toggle vidéo (pour futurs appels vidéo)
     socket.on('call:video-toggle', (data) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Video toggle pour l'appel ${data.callId}: ${data.isVideoEnabled}`)
-
-      // Informer l'autre participant
-      socket.broadcast.emit('call:video-toggle', data)
+      const recipientId = getCallRecipient(data?.callId, userId)
+      if (!recipientId) return
+      socket.to(`user:${recipientId}`).emit('call:video-toggle', { ...data, from: userId })
     })
 
     // ===== GESTION DES MISE À JOUR DE PROFIL =====
 
     // Mise à jour d'avatar
     socket.on('profile:avatar-updated', async (userData) => {
-      if (!socket.userId) return
-
-      console.log(`[Socket] Avatar mis à jour pour ${socket.userId}`)
+      console.log(`[Socket] Avatar mis à jour pour ${userId}`)
 
       // Diffuser la mise à jour à tous les utilisateurs connectés
       socket.broadcast.emit('user:avatar-updated', {
-        userId: socket.userId,
+        userId,
         avatar: userData.avatar,
         displayName: userData.displayName
       })
@@ -345,16 +394,10 @@ app.prepare().then(() => {
 
     // Déconnexion
     socket.on('disconnect', async () => {
-      if (socket.userId) {
-        // Retirer l'utilisateur de la map des connectés
-        connectedUsers.delete(socket.userId)
-
-        // Mettre à jour le statut dans la base de données
-        await updateUserStatus(socket.userId, false)
-
-        socket.broadcast.emit('user:offline', socket.userId, new Date())
-        console.log(`[Socket][server] user disconnected: ${socket.userId} (socket ${socket.id})`)
-      }
+      connectedUsers.delete(userId)
+      await updateUserStatus(userId, false)
+      socket.broadcast.emit('user:offline', userId, new Date())
+      console.log(`[Socket][server] user disconnected: ${userId} (socket ${socket.id})`)
     })
   })
 

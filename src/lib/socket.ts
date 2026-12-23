@@ -2,7 +2,9 @@ import { Server as HTTPServer } from 'http'
 import { Server as IOServer, Socket } from 'socket.io'
 import { PrismaClient } from '@prisma/client'
 import { sendMessageNotification, sendPushNotificationToUser } from './push-notifications'
-import type { ServerToClientEvents, ClientToServerEvents, User, Message } from '@/types'
+import type { PushNotificationPayload } from './push-notifications'
+import { getSessionUserIdFromCookieHeader } from './session'
+import type { ServerToClientEvents, ClientToServerEvents, Message, MessageMetadata } from '@/types'
 
 // Initialiser Prisma
 const prisma = new PrismaClient()
@@ -25,12 +27,31 @@ export function initSocket(httpServer: HTTPServer): IOServer<ClientToServerEvent
     path: '/api/socket.io',
     addTrailingSlash: false,
     cors: {
-      origin: process.env.WEBAUTHN_ORIGIN || "https://chatv2.fsaidtoumani.live",
+      origin: process.env.WEBAUTHN_ORIGIN || 'http://localhost:3010',
       methods: ["GET", "POST"],
       credentials: true
     },
     transports: ['websocket', 'polling'],
     allowEIO3: true
+  })
+
+  io.use(async (socket, next) => {
+    try {
+      const userId = getSessionUserIdFromCookieHeader(socket.request.headers.cookie)
+      if (!userId) return next(new Error('Authentification requise'))
+
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true }
+      })
+      if (!user) return next(new Error('Session invalide'))
+
+      const authenticatedSocket = socket as SocketWithUser
+      authenticatedSocket.userId = user.id
+      next()
+    } catch (error) {
+      next(error instanceof Error ? error : new Error('Session invalide'))
+    }
   })
 
   return io
@@ -43,36 +64,17 @@ export function handleConnection(
 ) {
   console.log(`Nouvelle connexion: ${socket.id}`)
 
-  // Authentification de l'utilisateur
-  socket.on('auth:connect', async (token: string) => {
-    try {
-      // TODO: Vérifier le token JWT
-      // Pour maintenant, on simule l'authentification
-      const userId = token // En production, décoder le JWT
-
-      if (userId) {
-        socket.userId = userId
-        socket.join(`user:${userId}`)
-
-        // Mettre à jour le statut en ligne dans la base de données
-        await prisma.user.update({
-          where: { id: userId },
-          data: {
-            isOnline: true,
-            lastSeen: new Date()
-          }
-        })
-
-        // Notifier que l'utilisateur est en ligne
-        socket.broadcast.emit('user:online', userId)
-
-        console.log(`Utilisateur ${userId} authentifié et en ligne`)
-      }
-    } catch (error) {
-      console.error('Erreur d\'authentification Socket.io:', error)
-      socket.disconnect()
-    }
-  })
+  const userId = socket.userId
+  if (!userId) {
+    socket.disconnect()
+    return
+  }
+  socket.join(`user:${userId}`)
+  prisma.user.update({
+    where: { id: userId },
+    data: { isOnline: true, lastSeen: new Date() }
+  }).catch(error => console.error('Erreur mise à jour statut en ligne:', error))
+  socket.broadcast.emit('user:online', userId)
 
   // Gestion des messages
   socket.on('message:send', async (
@@ -80,7 +82,7 @@ export function handleConnection(
     conversationId: string,
     replyToId?: string,
     type?: 'TEXT' | 'IMAGE' | 'AUDIO' | 'VIDEO' | 'FILE' | 'SYSTEM',
-    metadata?: Record<string, unknown>
+    metadata?: MessageMetadata
   ) => {
     try {
       if (!socket.userId) {
@@ -182,7 +184,7 @@ export function handleConnection(
           const offlineParticipants = convo.participants.filter(p => p.user.pushSubscriptions.length > 0 && !connectedUsers.has(p.userId))
 
           if (offlineParticipants.length > 0) {
-            const payload = {
+            const payload: PushNotificationPayload = {
               title: `Nouveau message de ${message.sender.displayName || message.sender.username}`,
               body: content.length > 100 ? `${content.substring(0, 100)}...` : content,
               icon: '/icons/icon-192x192.png',
@@ -202,7 +204,7 @@ export function handleConnection(
               ],
               requireInteraction: false,
               silent: false,
-            } as const
+            }
 
             await Promise.allSettled(
               offlineParticipants.map(p => sendPushNotificationToUser(p.userId, payload))
@@ -230,8 +232,18 @@ export function handleConnection(
       const readAt = new Date()
 
       // Mettre à jour le statut du message dans la base de données
+      const existingMessage = await prisma.message.findFirst({
+        where: {
+          id: messageId,
+          senderId: { not: socket.userId },
+          conversation: { participants: { some: { userId: socket.userId } } }
+        },
+        select: { id: true, conversationId: true, senderId: true }
+      })
+      if (!existingMessage) return
+
       const message = await prisma.message.update({
-        where: { id: messageId },
+        where: { id: existingMessage.id },
         data: {
           status: 'READ',
           readAt
@@ -263,21 +275,35 @@ export function handleConnection(
   })
 
   // Indicateurs de frappe
-  socket.on('typing:start', (conversationId: string) => {
+  socket.on('typing:start', async (conversationId: string) => {
     if (!socket.userId) return
 
-    socket.to(`conversation:${conversationId}`).emit('typing:start', socket.userId, conversationId)
+    const isParticipant = await prisma.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId, userId: socket.userId } },
+      select: { id: true }
+    })
+    if (isParticipant) socket.to(`conversation:${conversationId}`).emit('typing:start', socket.userId, conversationId)
   })
 
-  socket.on('typing:stop', (conversationId: string) => {
+  socket.on('typing:stop', async (conversationId: string) => {
     if (!socket.userId) return
 
-    socket.to(`conversation:${conversationId}`).emit('typing:stop', socket.userId, conversationId)
+    const isParticipant = await prisma.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId, userId: socket.userId } },
+      select: { id: true }
+    })
+    if (isParticipant) socket.to(`conversation:${conversationId}`).emit('typing:stop', socket.userId, conversationId)
   })
 
   // Rejoindre une conversation
-  socket.on('conversation:join', (conversationId: string) => {
+  socket.on('conversation:join', async (conversationId: string) => {
     if (!socket.userId) return
+
+    const isParticipant = await prisma.conversationParticipant.findUnique({
+      where: { conversationId_userId: { conversationId, userId: socket.userId } },
+      select: { id: true }
+    })
+    if (!isParticipant) return
 
     socket.join(`conversation:${conversationId}`)
     console.log(`Utilisateur ${socket.userId} a rejoint la conversation ${conversationId}`)

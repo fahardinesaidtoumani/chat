@@ -13,14 +13,14 @@ Les notifications push ne fonctionnaient pas dans les pods Kubernetes car :
 
 **Avant :**
 ```yaml
-VAPID_PUBLIC_KEY: "REDACTED_IN_GIT_HISTORYSTORY"  # Valeur factice
-VAPID_PRIVATE_KEY: "REDACTED_IN_GIT_HISTORYSTORY"  # Valeur factice
+VAPID_PUBLIC_KEY: "REPLACE_WITH_INSTANCE_VALUE"  # Valeur factice
+VAPID_PRIVATE_KEY: "REPLACE_WITH_INSTANCE_VALUE"  # Valeur factice
 ```
 
 **Après :**
 ```yaml
-VAPID_PUBLIC_KEY: "REDACTED_IN_GIT_HISTORYSTORY"
-VAPID_PRIVATE_KEY: "REDACTED_IN_GIT_HISTORYSTORY"
+VAPID_PUBLIC_KEY: "REPLACE_WITH_INSTANCE_VALUE"
+VAPID_PRIVATE_KEY: "REPLACE_WITH_INSTANCE_VALUE"
 VAPID_SUBJECT: "bWFpbHRvOmZzYWlkdG91bWFuaUBnbWFpbC5jb20="
 ```
 
@@ -30,7 +30,7 @@ VAPID_SUBJECT: "bWFpbHRvOmZzYWlkdG91bWFuaUBnbWFpbC5jb20="
 ### 2. Ajout de la clé publique côté client (`configmap.yaml`)
 
 ```yaml
-NEXT_PUBLIC_VAPID_PUBLIC_KEY: "REDACTED_IN_GIT_HISTORYSTORY"
+NEXT_PUBLIC_VAPID_PUBLIC_KEY: "REPLACE_WITH_INSTANCE_VALUE"
 ```
 
 ### 3. Mise à jour du déploiement (`deployment-simple.yaml`)

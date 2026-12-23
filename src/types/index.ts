@@ -159,9 +159,6 @@ export interface ClientToServerEvents {
   'conversation:join': (conversationId: string) => void;
   'conversation:leave': (conversationId: string) => void;
 
-  // Authentification
-  'auth:connect': (token: string) => void;
-
   // Profil
   'profile:avatar-updated': (userData: { avatar: string; displayName: string }) => void;
 

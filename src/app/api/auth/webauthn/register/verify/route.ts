@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyRegistrationForUser, generateShortID } from '@/lib/webauth'
 import { popRegistrationSession } from '@/lib/webauth-session'
 import { prisma } from '@/lib/prisma'
+import { createSessionToken, SESSION_COOKIE_NAME, SESSION_TTL_SECONDS } from '@/lib/session'
 
 export async function POST(request: NextRequest) {
   try {
@@ -120,10 +121,18 @@ export async function POST(request: NextRequest) {
 
     console.log('User created successfully:', userResponse.username)
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       verified: true,
       user: userResponse
     })
+    response.cookies.set(SESSION_COOKIE_NAME, createSessionToken(user.id), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: SESSION_TTL_SECONDS
+    })
+    return response
 
   } catch (error) {
     console.error('Erreur lors de la vérification de l\'inscription:', error)

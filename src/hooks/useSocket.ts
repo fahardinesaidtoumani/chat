@@ -19,10 +19,6 @@ const notifyConnected = (v: boolean) => {
   connectedSubscribers.forEach((cb) => cb(v))
 }
 
-const SOCKET_URL = process.env.NODE_ENV === 'production'
-  ? 'https://chatv2.fsaidtoumani.live'
-  : 'https://chatv2.fsaidtoumani.live'
-
 function startHeartbeatImpl() {
   if (heartbeatInterval) clearInterval(heartbeatInterval)
   heartbeatInterval = setInterval(() => {
@@ -86,10 +82,13 @@ function ensureNetworkHandlers() {
   window.addEventListener('offline', onOffline)
 }
 
-function initSocketOnce(userId: string) {
-  if (socketInstance) return socketInstance
+function initSocketOnce() {
+  if (socketInstance) {
+    if (!socketInstance.connected) socketInstance.connect()
+    return socketInstance
+  }
 
-  const socket: SocketIOClient = io(SOCKET_URL, {
+  const socket: SocketIOClient = io({
     path: '/socket.io',
     transports: ['websocket', 'polling'],
     autoConnect: true,
@@ -106,15 +105,13 @@ function initSocketOnce(userId: string) {
 
     socket.on('connect', () => {
       notifyConnected(true)
-      // Authentifier côté serveur
-      socket.emit('auth:connect', userId)
       startHeartbeatImpl()
       // Envoyer un premier heartbeat
       socket.emit('heartbeat')
       // Logs détaillés
       try {
         // eslint-disable-next-line no-console
-        console.log('[Socket][client] connect:', { id: socket.id, userId })
+        console.log('[Socket][client] connect:', { id: socket.id })
       } catch { }
       // Si l'onglet est caché, on programmera une déconnexion différée
       if (typeof document !== 'undefined' && document.hidden) {
@@ -227,7 +224,7 @@ export function useSocket() {
       try { socketInstance?.disconnect() } catch { }
       return
     }
-    initSocketOnce(user.id)
+    initSocketOnce()
   }, [isAuthenticated, user?.id])
 
   // Fonctions utilitaires

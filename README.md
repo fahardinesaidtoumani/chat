@@ -1,142 +1,89 @@
-# Chat FhrCreate - Application de Messagerie Moderne
+# Chat FhrCreate
 
-## 🎯 Vision du Projet
+Application de messagerie web auto-hébergeable, basée sur Next.js, TypeScript,
+Prisma, SQLite et Socket.IO. Chaque personne peut installer sa propre instance
+et l'héberger sur son serveur.
 
-Une application de messagerie instantanée style Instagram, axée sur la simplicité et la performance, avec les fonctionnalités suivantes :
+## Fonctionnalités
 
-### ✨ Fonctionnalités Actuelles
-- 🔐 **Authentification WebAuth** (Face ID, Touch ID, clés de sécurité)
-- 💬 **Messagerie temps réel** avec Socket.io
-- 👥 **Gestion des contacts** et ajout d'utilisateurs
-- 📱 **PWA native** installable sur mobile via Chrome
-- 🔔 **Notifications push** en arrière-plan
-- ✅ **Statuts des messages** (envoyé, reçu, lu)
-- ⌨️ **Indicateur "en train d'écrire"**
-- 🟢 **Statut en ligne/hors ligne** des utilisateurs
+- Authentification par WebAuthn (passkeys et clés de sécurité)
+- Conversations et messages en temps réel
+- Partage de médias, statuts de présence et indicateurs de lecture
+- Notifications push et interface installable comme PWA
+- Appels audio/vidéo via WebRTC
 
-### 🚀 Fonctionnalités Futures
-- 🎤 **Chat vocal** en temps réel
-- 📞 **Appels vocaux/vidéo** via WebRTC
-- 📂 **Partage de fichiers**
-- 🎨 **Réactions aux messages**
+Les appels, notifications et médias nécessitent une configuration adaptée à
+l'instance. Cette application ne fournit pas de chiffrement de bout en bout :
+ne l'utilisez pas pour des échanges sensibles sans ajouter et auditer cette
+fonctionnalité.
 
-## 🛠 Stack Technologique
+## Prérequis
 
-### Frontend
-- **Next.js 15** avec App Router + TypeScript
-- **Tailwind CSS 4** pour le styling
-- **Framer Motion** pour les animations fluides
-- **Zustand** pour la gestion d'état
-- **React Query** pour la gestion des données
+- Node.js 20 ou plus récent et npm
+- HTTPS en production (requis par WebAuthn et les notifications push)
+- Une base de données SQLite locale pour le démarrage rapide
 
-### Backend
-- **Next.js API Routes** + Express.js hybride
-- **Socket.io** pour le temps réel
-- **Prisma** + PostgreSQL pour la base de données
-- **Redis** pour le cache et les sessions
-- **WebAuthn** pour l'authentification
-
-### PWA & Mobile
-- **Service Worker** automatique avec Workbox
-- **Web Push API** pour les notifications
-- **Manifest.json** optimisé pour l'installation
-- **WebRTC** préparé pour le futur chat vocal
-
-## 🏗 Architecture
-
-```
-chat-v2/
-├── src/
-│   ├── app/                 # Next.js App Router
-│   │   ├── (auth)/         # Groupes de routes auth
-│   │   ├── (chat)/         # Groupes de routes chat
-│   │   ├── api/            # API Routes
-│   │   └── globals.css     # Styles globaux
-│   ├── components/         # Composants React
-│   │   ├── ui/            # Composants UI génériques
-│   │   ├── chat/          # Composants spécifiques au chat
-│   │   └── auth/          # Composants d'authentification
-│   ├── lib/               # Utilitaires et configuration
-│   │   ├── prisma.ts      # Client Prisma
-│   │   ├── socket.ts      # Configuration Socket.io
-│   │   ├── webauth.ts     # Configuration WebAuthn
-│   │   └── redis.ts       # Client Redis
-│   ├── hooks/             # Hooks React personnalisés
-│   ├── stores/            # Stores Zustand
-│   └── types/             # Types TypeScript
-├── prisma/
-│   ├── schema.prisma      # Schéma de base de données
-│   └── migrations/        # Migrations
-├── public/
-│   ├── manifest.json      # Manifeste PWA
-│   ├── sw.js             # Service Worker
-│   └── icons/            # Icônes PWA
-└── server/               # Serveur Express personnalisé
-    ├── socket.ts         # Gestionnaire Socket.io
-    └── index.ts          # Point d'entrée serveur
-```
-
-## 🚦 Démarrage Rapide
+## Démarrage en local
 
 ```bash
-# Installation des dépendances
-npm install
-
-# Configuration de la base de données
+git clone https://github.com/fahardinesaidtoumani/chat.git
+cd chat
+npm ci
+cp .env.example .env
 npx prisma generate
 npx prisma db push
-
-# Lancement en développement
-npm run dev
+npm run dev:server
 ```
 
-## 🎨 Pourquoi Cette Stack ?
+Avant de lancer les commandes, remplacez `SESSION_SECRET` dans `.env` par une
+valeur aléatoire (par exemple `openssl rand -base64 32`). Ouvrez
+[http://localhost:3010](http://localhost:3010). Pour WebAuthn en production,
+configurez `WEBAUTHN_ORIGIN` et `WEBAUTHN_RP_ID` avec l'origine et le domaine
+exacts de votre instance. Les notifications push sont désactivées tant que
+vous n'avez pas généré et configuré vos propres clés VAPID.
 
-### **Next.js 15 + TypeScript**
-- ✅ **App Router** : Routage moderne et performant
-- ✅ **PWA native** : Service Worker automatique
-- ✅ **SSR/SSG** : Performance optimale
-- ✅ **API Routes** : Backend intégré
+## Déploiement
 
-### **Socket.io**
-- ✅ **Temps réel** : Messages instantanés
-- ✅ **Fallback** : Compatible avec tous les navigateurs
-- ✅ **Rooms** : Gestion des conversations
-- ✅ **Events** : Typing indicators, statuts
+Avant d'exposer une instance sur Internet :
 
-### **Prisma + PostgreSQL**
-- ✅ **Type-safe** : ORM moderne avec TypeScript
-- ✅ **Migrations** : Évolution de schéma simplifiée
-- ✅ **Performance** : Optimisations automatiques
-- ✅ **Scalabilité** : PostgreSQL pour la croissance
+1. Utilisez HTTPS et configurez les paramètres WebAuthn pour votre domaine.
+2. Créez vos propres secrets et clés VAPID ; ne réutilisez jamais les valeurs
+   d'exemple dans un déploiement public.
+3. Configurez un stockage persistant pour la base SQLite et les médias, et
+   prévoyez des sauvegardes protégées.
+4. N'exposez pas le serveur de développement. Examinez et adaptez la
+   configuration Docker et reverse proxy à votre infrastructure.
 
-### **Zustand + React Query**
-- ✅ **Léger** : State management minimal
-- ✅ **Cache intelligent** : Synchronisation automatique
-- ✅ **Optimistic updates** : UX réactive
+Les instructions de déploiement existantes peuvent être spécifiques à
+l'installation d'origine ; vérifiez-les avant de les appliquer telles quelles.
+Les fichiers de secrets Kubernetes et les bases locales ne sont pas inclus ;
+créez les Secrets Kubernetes dans votre cluster et ne les commitez jamais.
+Le service Docker Compose conserve les données SQLite dans un volume nommé.
 
-### **Framer Motion**
-- ✅ **Animations fluides** : 60fps garantis
-- ✅ **Gestures** : Support tactile mobile
-- ✅ **Layout animations** : Transitions automatiques
+Les anciennes clés VAPID et autres secrets ont été exposés dans l'historique
+public. L'administrateur de l'instance doit remplacer les secrets correspondants
+dans son environnement de déploiement et renouveler les abonnements push avant
+d'activer les notifications. Retirer des fichiers de Git ne révoque pas les clés.
 
-## 🔮 Préparation pour l'Avenir
+## Développement
 
-Cette architecture anticipe les fonctionnalités futures :
+```bash
+npm run dev:server # Next.js et Socket.IO sur le port 3010
+npm run dev:next   # Next.js seul, sans le serveur Socket.IO personnalisé
+npm run build      # build de production
+npm start          # serveur personnalisé avec Socket.IO
+```
 
-- **WebRTC** : Prêt pour chat vocal/vidéo
-- **Web Workers** : Traitement en arrière-plan
-- **IndexedDB** : Stockage local avancé
-- **Microservices** : Séparation possible des services
+Les changements de schéma Prisma peuvent être appliqués en développement avec
+`npx prisma db push`. Sauvegardez vos données avant toute modification du schéma.
 
-## 🌟 Avantages par rapport à Laravel
+## Contributions
 
-| Aspect | Next.js Stack | Laravel |
-|--------|---------------|---------|
-| **PWA Native** | ✅ Intégré | ❌ Configuration complexe |
-| **Temps Réel** | ✅ Socket.io natif | ❌ Broadcasting Laravel |
-| **Mobile First** | ✅ React optimisé | ❌ Blade + JS séparé |
-| **TypeScript** | ✅ Full-stack | ❌ Backend PHP |
-| **Performance** | ✅ SSR + Cache | ❌ Plus lourd |
-| **WebRTC** | ✅ Prêt à l'emploi | ❌ Intégration complexe |
-| **Déploiement** | ✅ Vercel/Netlify | ❌ Serveur PHP requis |
+Les contributions sont les bienvenues : ouvrez une issue pour discuter d'un
+changement important, puis proposez une pull request avec une description et
+les vérifications effectuées. N'incluez jamais de secrets, de bases de données
+personnelles, de clés privées ou de données d'utilisateurs dans une contribution.
+
+## Licence
+
+Distribué sous licence ISC. Voir [`LICENSE`](LICENSE).

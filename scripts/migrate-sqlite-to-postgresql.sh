@@ -130,7 +130,7 @@ docker stop postgres-migration 2>/dev/null || true
 docker rm postgres-migration 2>/dev/null || true
 
 docker run --name postgres-migration \
-  -e POSTGRES_PASSWORD=REDACTED_IN_GIT_HISTORYSTORY \
+  -e POSTGRES_PASSWORD=REPLACE_WITH_INSTANCE_VALUE \
   -e POSTGRES_USER=postgres \
   -e POSTGRES_DB=chatv2 \
   -p 5432:5432 \

@@ -20,19 +20,6 @@ RUN npx prisma generate
 # Copier le reste du code
 COPY . .
 
-# Construire l'application Next.js avec des variables d'environnement par défaut
-ENV VAPID_PUBLIC_KEY="REDACTED_IN_GIT_HISTORYSTORY"
-ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY="REDACTED_IN_GIT_HISTORYSTORY"
-ENV VAPID_PRIVATE_KEY="REDACTED_IN_GIT_HISTORYSTORY"
-ENV VAPID_EMAIL="mailto:fsaidtoumani@gmail.com"
-ENV VAPID_SUBJECT="mailto:fsaidtoumani@gmail.com"
-ENV NEXTAUTH_SECRET="REDACTED_IN_GIT_HISTORYSTORY"
-ENV DATABASE_URL="file:./prisma/dev.db"
-ENV WEBAUTHN_ORIGIN="https://chatv2.fsaidtoumani.live"
-ENV WEBAUTHN_RP_ID="chatv2.fsaidtoumani.live"
-ENV WEBAUTHN_RP_NAME="Chat FhrCreate"
-
-
 # ==== Étape 2: Production ====
 FROM --platform=$TARGETPLATFORM node:20-alpine AS runner
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendMessageNotification } from '@/lib/push-notifications';
+import { getAuthenticatedUserId } from '@/lib/auth';
 
 /**
  * Route API pour envoyer un message et déclencher des notifications push
@@ -8,12 +9,17 @@ import { sendMessageNotification } from '@/lib/push-notifications';
  */
 export async function POST(request: NextRequest) {
     try {
-        const body = await request.json();
-        const { content, conversationId, senderId, type = 'TEXT', metadata } = body;
+        const senderId = getAuthenticatedUserId(request)
+        if (!senderId) {
+            return NextResponse.json({ error: 'Authentification requise' }, { status: 401 })
+        }
 
-        if (!content || !conversationId || !senderId) {
+        const body = await request.json();
+        const { content, conversationId, type = 'TEXT', metadata } = body;
+
+        if (!content || !conversationId) {
             return NextResponse.json(
-                { error: 'Content, conversationId et senderId sont requis' },
+                { error: 'Content et conversationId sont requis' },
                 { status: 400 }
             );
         }

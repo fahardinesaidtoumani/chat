@@ -98,8 +98,8 @@ sudo systemctl start redis-server
 npx web-push generate-vapid-keys
 
 # Ajouter à .env.production :
-# VAPID_PUBLIC_KEY=REDACTED_IN_GIT_HISTORYSTORY
-# VAPID_PRIVATE_KEY=REDACTED_IN_GIT_HISTORYSTORY
+# VAPID_PUBLIC_KEY=REPLACE_WITH_INSTANCE_VALUE
+# VAPID_PRIVATE_KEY=REPLACE_WITH_INSTANCE_VALUE
 # VAPID_EMAIL=mailto:fsaid.toumani@gmail.com
 ```
 

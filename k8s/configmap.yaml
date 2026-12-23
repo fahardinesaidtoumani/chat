@@ -7,7 +7,8 @@ data:
   NODE_ENV: "development"
   PORT: "3010"
   WEBAUTHN_RP_NAME: "Chat FhrCreate"
-  # Ces valeurs seront remplacées par des secrets en production
-  WEBAUTHN_ORIGIN: "https://chatv2.fsaidtoumani.live"
-  WEBAUTHN_RP_ID: "chatv2.fsaidtoumani.live"
-  NEXT_PUBLIC_VAPID_PUBLIC_KEY: "REDACTED_IN_GIT_HISTORYSTORY"
+  # Replace with the origin and RP ID for your deployment.
+  WEBAUTHN_ORIGIN: "https://chat.example.com"
+  WEBAUTHN_RP_ID: "chat.example.com"
+  # Set this to a public VAPID key generated for this instance.
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY:REDACTED_IN_GIT_HISTORY"

@@ -39,5 +39,5 @@ export async function GET() {
 
 // Gérer les requêtes POST pour Socket.io
 export async function POST(req: NextRequest) {
-  return GET(req)
+  return GET()
 }

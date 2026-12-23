@@ -20,7 +20,7 @@ cp prisma/dev.db prisma/dev.db.backup.$(date +%Y%m%d_%H%M%S)
 
 # Démarrer PostgreSQL localement
 echo "🐘 Démarrage de PostgreSQL local..."
-docker run --name postgres-migration -e POSTGRES_PASSWORD=REDACTED_IN_GIT_HISTORYSTORY -e POSTGRES_USER=postgres -e POSTGRES_DB=chatv2 -p 5432:5432 -d postgres:15-alpine 2>/dev/null || echo "PostgreSQL déjà en cours d'exécution"
+docker run --name postgres-migration -e POSTGRES_PASSWORD=REPLACE_WITH_INSTANCE_VALUE -e POSTGRES_USER=postgres -e POSTGRES_DB=chatv2 -p 5432:5432 -d postgres:15-alpine 2>/dev/null || echo "PostgreSQL déjà en cours d'exécution"
 
 # Attendre que PostgreSQL soit prêt
 echo "⏳ Attente que PostgreSQL soit prêt..."

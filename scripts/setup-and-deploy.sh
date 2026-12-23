@@ -57,8 +57,8 @@ VAPID_PUBLIC_KEY=$(jq -r '.publicKey' "$VAPID_KEYS_FILE")
 VAPID_PRIVATE_KEY=$(jq -r '.privateKey' "$VAPID_KEYS_FILE")
 
 echo "✅ Clés VAPID générées:"
-echo "   Public Key: ${VAPID_PUBLIC_KEY:REDACTED_IN_GIT_HISTORYSTORY"
-echo "   Private Key: ${VAPID_PRIVATE_KEY:REDACTED_IN_GIT_HISTORYSTORY"
+echo "   Public VAPID key generated."
+echo "   Private VAPID key generated; it will not be printed."
 
 # ===================================================================
 # 3. Vérification du secret Docker Hub existant

@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
     try {
-        const url = new URL(request.url)
-        const userId = url.searchParams.get('userId')
-
+        const userId = getAuthenticatedUserId(request)
         if (!userId) {
-            return NextResponse.json({ error: "L'ID de l'utilisateur est requis" }, { status: 400 })
+            return NextResponse.json({ error: 'Authentification requise' }, { status: 401 })
         }
 
         // Récupérer toutes les conversations de l'utilisateur

@@ -10,13 +10,14 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3010
-      - DATABASE_URL=file:./prisma/dev.db
-      - WEBAUTHN_ORIGIN=http://localhost:3010
-      - WEBAUTHN_RP_ID=localhost
-      - WEBAUTHN_RP_NAME=Chat FhrCreate Dev
+      - DATABASE_URL=${DATABASE_URL:-file:./dev.db}
+      - WEBAUTHN_ORIGIN=${WEBAUTHN_ORIGIN:-http://localhost:3010}
+      - WEBAUTHN_RP_ID=${WEBAUTHN_RP_ID:-localhost}
+      - WEBAUTHN_RP_NAME=${WEBAUTHN_RP_NAME:-Chat FhrCreate}
+      - SESSION_SECRET=${SESSION_SECRET:REDACTED_IN_GIT_HISTORYSet SESSION_SECRET in .env}
     volumes:
-      # Montage de la base de données SQLite pour persister les données
-      - ./prisma/dev.db:/app/prisma/dev.db
+      # Persist SQLite data without tracking it in Git.
+      - chat-data:/app/prisma
       # Montage des logs
       - ./logs:/app/logs
     restart: unless-stopped
@@ -37,14 +38,19 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3010
-      - DATABASE_URL=file:./prisma/dev.db
-      - WEBAUTHN_RP_ID=localhost
-      - WEBAUTHN_RP_NAME=Chat FhrCreate Dev
+      - DATABASE_URL=${DATABASE_URL:-file:./dev.db}
+      - WEBAUTHN_ORIGIN=${WEBAUTHN_ORIGIN:-http://localhost:3010}
+      - WEBAUTHN_RP_ID=${WEBAUTHN_RP_ID:-localhost}
+      - WEBAUTHN_RP_NAME=${WEBAUTHN_RP_NAME:-Chat FhrCreate}
+      - SESSION_SECRET=${SESSION_SECRET:REDACTED_IN_GIT_HISTORYSet SESSION_SECRET in .env}
     volumes:
       - .:/app
       - /app/node_modules
       - /app/.next
-      - ./prisma/dev.db:/app/prisma/dev.db
+      - chat-data:/app/prisma
     restart: unless-stopped
     profiles:
       - dev
+
+volumes:
+  chat-data:

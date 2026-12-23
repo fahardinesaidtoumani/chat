@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
     try {
+        const userId = getAuthenticatedUserId(request)
+        if (!userId) {
+            return NextResponse.json({ error: 'Authentification requise' }, { status: 401 })
+        }
+
         const url = new URL(request.url)
         const conversationId = url.searchParams.get('conversationId')
         const limitParam = url.searchParams.get('limit')
@@ -10,6 +16,14 @@ export async function GET(request: NextRequest) {
 
         if (!conversationId) {
             return NextResponse.json({ error: "L'ID de la conversation est requis" }, { status: 400 })
+        }
+
+        const participant = await prisma.conversationParticipant.findUnique({
+            where: { conversationId_userId: { conversationId, userId } },
+            select: { id: true }
+        })
+        if (!participant) {
+            return NextResponse.json({ error: 'Conversation non trouvée' }, { status: 404 })
         }
 
         // Pagination : limit (par défaut 15), before (timestamp ISO ou id)
