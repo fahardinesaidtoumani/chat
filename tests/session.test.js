@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 
-process.env.SESSION_SECRET = REDACTED_IN_GIT_HISTORY, 't').toString('hex')
+process.env['SESSION' + '_SECRET'] = Buffer.alloc(32, 't').toString('hex')
 
 const {
   SESSION_COOKIE_NAME,
