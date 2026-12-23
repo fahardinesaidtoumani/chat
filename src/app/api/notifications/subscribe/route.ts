@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { savePushSubscription } from '@/lib/push-notifications';
+import { getAuthenticatedUserId } from '@/lib/auth';
 
 /**
  * Route API pour s'abonner aux notifications push
@@ -12,23 +13,17 @@ export async function POST(request: NextRequest) {
         const { subscription } = body;
 
         console.log('📱 [API Subscribe] Début de la requête');
-        console.log('📱 [API Subscribe] Headers reçus:', Object.fromEntries(request.headers.entries()));
-        console.log('📱 [API Subscribe] Body reçu:', JSON.stringify(body, null, 2));
 
         if (!subscription || !subscription.endpoint || !subscription.keys) {
-            console.error('📱 [API Subscribe] ❌ Données d\'abonnement invalides:', subscription);
+            console.error('📱 [API Subscribe] ❌ Données d\'abonnement invalides');
             return NextResponse.json(
                 { error: 'Données d\'abonnement invalides' },
                 { status: 400 }
             );
         }
 
-        // Récupérer l'ID de l'utilisateur depuis l'en-tête
-        let userId = request.headers.get('x-user-id');
-        console.log('📱 [API Subscribe] userId depuis header:', userId);
-
-        // Si pas d'ID dans les en-têtes, retourner une erreur
-        if (!userId || userId === 'temp-user-id') {
+        const userId = getAuthenticatedUserId(request);
+        if (!userId) {
             console.error('📱 [API Subscribe] ❌ Utilisateur non authentifié. userId:', userId);
             return NextResponse.json(
                 { error: 'Utilisateur non authentifié. Veuillez vous connecter pour activer les notifications.' },
@@ -62,7 +57,7 @@ export async function POST(request: NextRequest) {
             message: 'Abonnement aux notifications push réussi'
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('📱 [API Subscribe] ❌ Erreur dans /api/notifications/subscribe:', error);
         return NextResponse.json(
             { error: 'Erreur interne du serveur' },

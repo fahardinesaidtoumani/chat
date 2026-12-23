@@ -2,23 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
+import { getAuthenticatedUserId } from '@/lib/auth'
+import { detectImageFormat } from '@/lib/image-validation'
 
 // Obtenir le profil utilisateur
 export async function GET(request: NextRequest) {
     try {
-        // Essayer différentes sources pour l'ID utilisateur
-        let userId = request.headers.get('user-id') ||
-            request.headers.get('x-user-id')
-
-        console.log('🔍 Headers reçus:', {
-            'user-id': request.headers.get('user-id'),
-            'x-user-id': request.headers.get('x-user-id'),
-            'userId final': userId
-        })
-
+        const userId = getAuthenticatedUserId(request)
         if (!userId) {
             return NextResponse.json(
-                { error: 'ID utilisateur requis' },
+                { error: 'Authentification requise' },
                 { status: 401 }
             )
         }
@@ -59,19 +52,10 @@ export async function GET(request: NextRequest) {
 // Mettre à jour le profil utilisateur
 export async function PUT(request: NextRequest) {
     try {
-        // Essayer différentes sources pour l'ID utilisateur
-        let userId = request.headers.get('user-id') ||
-            request.headers.get('x-user-id')
-
-        console.log('🔍 PUT Headers reçus:', {
-            'user-id': request.headers.get('user-id'),
-            'x-user-id': request.headers.get('x-user-id'),
-            'userId final': userId
-        })
-
+        const userId = getAuthenticatedUserId(request)
         if (!userId) {
             return NextResponse.json(
-                { error: 'ID utilisateur requis' },
+                { error: 'Authentification requise' },
                 { status: 401 }
             )
         }
@@ -148,27 +132,18 @@ export async function PUT(request: NextRequest) {
 // Mettre à jour l'avatar utilisateur
 export async function POST(request: NextRequest) {
     try {
-        // Essayer différentes sources pour l'ID utilisateur
-        let userId = request.headers.get('user-id') ||
-            request.headers.get('x-user-id')
-
-        console.log('🔍 POST Headers reçus:', {
-            'user-id': request.headers.get('user-id'),
-            'x-user-id': request.headers.get('x-user-id'),
-            'userId final': userId
-        })
-
+        const userId = getAuthenticatedUserId(request)
         if (!userId) {
             return NextResponse.json(
-                { error: 'ID utilisateur requis' },
+                { error: 'Authentification requise' },
                 { status: 401 }
             )
         }
 
         const formData = await request.formData()
-        const file = formData.get('avatar') as File
+        const file = formData.get('avatar')
 
-        if (!file) {
+        if (!(file instanceof File)) {
             return NextResponse.json(
                 { error: 'Fichier avatar requis' },
                 { status: 400 }
@@ -176,16 +151,19 @@ export async function POST(request: NextRequest) {
         }
 
         // Validation du fichier
-        if (file.size > 5 * 1024 * 1024) { // 5MB max
+        if (file.size === 0 || file.size > 5 * 1024 * 1024) { // 5MB max
             return NextResponse.json(
                 { error: 'Le fichier est trop volumineux (max 5MB)' },
                 { status: 400 }
             )
         }
 
-        if (!file.type.startsWith('image/')) {
+        const bytes = await file.arrayBuffer()
+        const buffer = Buffer.from(bytes)
+        const imageFormat = detectImageFormat(buffer, file.type)
+        if (!imageFormat) {
             return NextResponse.json(
-                { error: 'Le fichier doit être une image' },
+                { error: 'Format d’image invalide ou non pris en charge' },
                 { status: 400 }
             )
         }
@@ -195,13 +173,10 @@ export async function POST(request: NextRequest) {
         await mkdir(uploadsDir, { recursive: true })
 
         // Générer un nom de fichier unique
-        const fileExtension = file.name.split('.').pop()
-        const fileName = `avatar_${userId}_${Date.now()}.${fileExtension}`
+        const fileName = `avatar_${userId}_${Date.now()}.${imageFormat.extension}`
         const filePath = join(uploadsDir, fileName)
 
         // Sauvegarder le fichier
-        const bytes = await file.arrayBuffer()
-        const buffer = Buffer.from(bytes)
         await writeFile(filePath, buffer)
 
         // Mettre à jour l'utilisateur avec le chemin de l'avatar

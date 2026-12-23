@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAuthenticatedUserId } from '@/lib/auth';
 
 /**
  * Route API pour obtenir les informations sur les abonnements push
- * GET /api/notifications/subscriptions?userId=xxx
+ * GET /api/notifications/subscriptions (authenticated session)
  */
 
 export async function GET(request: NextRequest) {
     try {
-        const { searchParams } = new URL(request.url);
-        const userId = searchParams.get('userId');
-
+        const userId = getAuthenticatedUserId(request);
         if (!userId) {
             return NextResponse.json(
-                { error: 'ID utilisateur requis' },
-                { status: 400 }
+                { error: 'Authentification requise' },
+                { status: 401 }
             );
         }
 
@@ -37,13 +36,12 @@ export async function GET(request: NextRequest) {
             total: subscriptions.length,
             subscriptions: subscriptions.map(sub => ({
                 id: sub.id,
-                endpoint: sub.endpoint,
                 isActive: sub.isActive,
                 createdAt: sub.createdAt.toISOString(),
             })),
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Erreur dans /api/notifications/subscriptions:', error);
         return NextResponse.json(
             { error: 'Erreur interne du serveur' },
@@ -54,13 +52,11 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
-        const { searchParams } = new URL(request.url);
-        const userId = searchParams.get('userId');
-
+        const userId = getAuthenticatedUserId(request);
         if (!userId) {
             return NextResponse.json(
-                { error: 'ID utilisateur requis' },
-                { status: 400 }
+                { error: 'Authentification requise' },
+                { status: 401 }
             );
         }
 
@@ -81,7 +77,7 @@ export async function DELETE(request: NextRequest) {
             count: result.count,
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Erreur dans DELETE /api/notifications/subscriptions:', error);
         return NextResponse.json(
             { error: 'Erreur interne du serveur' },

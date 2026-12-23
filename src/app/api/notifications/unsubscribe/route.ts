@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { removePushSubscription } from '@/lib/push-notifications';
+import { getAuthenticatedUserId } from '@/lib/auth';
 
 /**
  * Route API pour se désabonner des notifications push
@@ -18,8 +19,13 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // TODO: Récupérer l'ID de l'utilisateur depuis la session
-        const userId = request.headers.get('x-user-id') || 'temp-user-id';
+        const userId = getAuthenticatedUserId(request);
+        if (!userId) {
+            return NextResponse.json(
+                { error: 'Authentification requise' },
+                { status: 401 }
+            );
+        }
 
         const success = await removePushSubscription(userId, endpoint);
 
@@ -35,7 +41,7 @@ export async function POST(request: NextRequest) {
             message: 'Désabonnement des notifications push réussi'
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Erreur dans /api/notifications/unsubscribe:', error);
         return NextResponse.json(
             { error: 'Erreur interne du serveur' },

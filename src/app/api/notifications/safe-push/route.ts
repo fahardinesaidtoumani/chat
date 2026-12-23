@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import webpush from 'web-push';
 import { prisma } from '@/lib/prisma';
+import { getAuthenticatedUserId } from '@/lib/auth';
 
 /**
  * Route API pour envoyer des notifications push de manière sécurisée
@@ -8,6 +9,11 @@ import { prisma } from '@/lib/prisma';
  */
 export async function POST(request: NextRequest) {
     try {
+        const authenticatedUserId = getAuthenticatedUserId(request);
+        if (!authenticatedUserId) {
+            return NextResponse.json({ error: 'Authentification requise' }, { status: 401 });
+        }
+
         // Configuration VAPID
         const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
         const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
@@ -35,22 +41,25 @@ export async function POST(request: NextRequest) {
                 { status: 400 }
             );
         }
-
-        // Fonction utilitaire pour générer un tag sûr (max 32 caractères)
-        function generateSafeTag(prefix: string, id: string): string {
-            const maxLength = 32;
-            const separator = '-';
-            const prefixWithSeparator = prefix + separator;
-
-            if (prefixWithSeparator.length >= maxLength) {
-                return prefix.substring(0, maxLength);
-            }
-
-            const remainingLength = maxLength - prefixWithSeparator.length;
-            const shortId = id.length > remainingLength ? id.slice(-remainingLength) : id;
-
-            return prefixWithSeparator + shortId;
+        if (userId !== authenticatedUserId) {
+            return NextResponse.json({ error: 'Non autorisé' }, { status: 403 });
         }
+        if (
+            typeof payload !== 'object' ||
+            Array.isArray(payload) ||
+            typeof payload.title !== 'string' ||
+            typeof payload.body !== 'string' ||
+            payload.title.length > 120 ||
+            payload.body.length > 500
+        ) {
+            return NextResponse.json({ error: 'Payload de notification invalide' }, { status: 400 });
+        }
+
+        const safePayload = {
+            title: payload.title,
+            body: payload.body,
+            tag: typeof payload.tag === 'string' ? payload.tag.slice(0, 32) : 'general',
+        };
 
         // Trouver les abonnements actifs de l'utilisateur
         const subscriptions = await prisma.pushSubscription.findMany({
@@ -76,8 +85,7 @@ export async function POST(request: NextRequest) {
         let successCount = 0;
 
         // Utiliser le tag de la notification comme topic pour assurer la cohérence
-        const safeTopic = payload.tag ? payload.tag.substring(0, 30) : 'general';
-        console.log(`[API Safe Push] 🔥 Topic utilisant le tag: "${safeTopic}" (${safeTopic.length} caractères) pour tag: "${payload.tag}"`);
+        const safeTopic = safePayload.tag.substring(0, 30) || 'general';
 
         // Envoyer la notification à chaque abonnement avec le même topic
         for (const subscription of subscriptions) {
@@ -92,7 +100,7 @@ export async function POST(request: NextRequest) {
 
                 await webpush.sendNotification(
                     pushSubscription,
-                    JSON.stringify(payload),
+                    JSON.stringify(safePayload),
                     {
                         TTL: 60 * 60 * 24, // 24 heures
                         urgency: 'normal',
@@ -103,22 +111,25 @@ export async function POST(request: NextRequest) {
                 results.push({ subscriptionId: subscription.id, success: true });
                 successCount++;
                 console.log(`[API Safe Push] ✅ Notification envoyée à l'abonnement ${subscription.id} avec topic: ${safeTopic}`);
-            } catch (error: any) {
-                console.error(`[API Safe Push] ❌ Erreur notification push pour ${userId}:`, error.message);
+            } catch (error: unknown) {
+                const statusCode = error && typeof error === 'object' && 'statusCode' in error
+                    ? error.statusCode
+                    : undefined;
+                console.error(`[API Safe Push] ❌ Erreur notification push pour ${userId}:`, error);
 
                 results.push({
                     subscriptionId: subscription.id,
                     success: false,
-                    error: error.message
+                    error: error instanceof Error ? error.message : 'Erreur inconnue'
                 });
 
                 // Si l'abonnement est invalide, le désactiver
-                if (error.statusCode === 410 || error.statusCode === 404) {
+                if (statusCode === 410 || statusCode === 404) {
                     await prisma.pushSubscription.update({
                         where: { id: subscription.id },
                         data: { isActive: false },
                     });
-                    console.log(`[API Safe Push] 🗑️ Abonnement push désactivé pour ${userId} (erreur ${error.statusCode})`);
+                    console.log(`[API Safe Push] 🗑️ Abonnement push désactivé pour ${userId} (erreur ${statusCode})`);
                 }
             }
         }
@@ -130,10 +141,10 @@ export async function POST(request: NextRequest) {
             results
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('[API Safe Push] Erreur:', error);
         return NextResponse.json(
-            { error: error.message || 'Erreur serveur' },
+            { error: 'Erreur serveur' },
             { status: 500 }
         );
     }

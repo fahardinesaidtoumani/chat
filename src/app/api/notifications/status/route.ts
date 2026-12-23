@@ -1,22 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { getAuthenticatedUserId } from '@/lib/auth';
 
 const prisma = new PrismaClient();
 
 /**
  * Route API pour vérifier l'état des abonnements push
- * GET /api/notifications/status?userId=xxx
+ * GET /api/notifications/status (authenticated session)
  */
 
 export async function GET(request: NextRequest) {
     try {
-        const { searchParams } = new URL(request.url);
-        const userId = searchParams.get('userId');
-
+        const userId = getAuthenticatedUserId(request);
         if (!userId) {
             return NextResponse.json(
-                { error: 'userId requis' },
-                { status: 400 }
+                { error: 'Authentification requise' },
+                { status: 401 }
             );
         }
 
@@ -98,7 +97,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json(status);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('📊 [Status API] Erreur:', error);
         return NextResponse.json(
             { error: 'Erreur interne du serveur' },

@@ -72,42 +72,6 @@ export async function sendPushNotificationToUser(
     payload: PushNotificationPayload
 ): Promise<boolean> {
     try {
-        // Utiliser l'API sécurisée au lieu de l'appel direct
-        try {
-            console.log(`🔄 Tentative d'envoi via API safe-push pour ${userId}`);
-
-            const baseUrl = typeof window !== 'undefined'
-                ? window.location.origin
-                : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3010';
-
-            const response = await fetch(`${baseUrl}/api/notifications/safe-push`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    userId,
-                    payload,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                console.log(`✅ Notification push envoyée à ${userId} via API safe-push`);
-                return true;
-            } else {
-                console.error(`❌ Échec de l'envoi via API safe-push pour ${userId}:`, result.error || 'Raison inconnue');
-                // Continuer avec l'ancien code
-            }
-        } catch (apiError) {
-            console.error(`❌ Erreur lors de l'appel à l'API safe-push:`, apiError);
-            // Continuer avec l'ancien code
-        }
-
-        // Fallback à l'ancien code si l'API a échoué
-        console.log(`⚠️ Utilisation du fallback pour ${userId}`);
-
         // Vérifier que le tag respecte la limite de 32 caractères
         if (payload.tag && payload.tag.length > 32) {
             console.warn(`⚠️ Tag trop long (${payload.tag.length} chars): ${payload.tag}`);
